@@ -6,7 +6,7 @@ A local-first, offline-ready **Progressive Web App (PWA)** for daily health trac
 
 ## Завантажити / Download
 
-- **Android APK (1-click install):** [`Artorias-v1.2.apk` (Release v1.2.0)](https://github.com/m-bobr/artorias/releases/download/v1.2.0/Artorias-v1.2.apk)
+- **Android APK (1-click install):** [`Artorias-v1.2.apk` (Release v1.2.0)](https://github.com/m-bobr/artorias/releases/download/v1.2.0/Artorias-v1.2.apk) · [`dist/Artorias-v1.2.apk`](./dist/Artorias-v1.2.apk)
 - **Live PWA (веб-версія):** https://m-bobr.github.io/artorias/
 - **Готовий архів (ready-to-use ZIP):** [`dist/artorias-v1.2.zip`](./dist/artorias-v1.2.zip)
 - Або клонуйте репозиторій:
@@ -76,7 +76,9 @@ artorias-v1.2/
 │       └── controller.js       # Роутинг, події, експорт CSV/JSON
 ├── icons/                      # PWA іконки (SVG, PNG, maskable, Apple Touch)
 ├── vendor/tailwindcss.min.js   # Локальний Tailwind (працює офлайн)
-└── dist/artorias-v1.2.zip      # Готовий архів для завантаження
+└── dist/
+    ├── Artorias-v1.2.apk       # Готовий Android-додаток (APK)
+    └── artorias-v1.2.zip       # Готовий архів для завантаження
 ```
 
 ## Встановлення на Android / iOS
