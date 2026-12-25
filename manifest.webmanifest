@@ -1,0 +1,50 @@
+{
+  "name": "Artorias v1.2 — Трекер здоров'я",
+  "short_name": "Artorias",
+  "description": "Local-first cross-platform health tracker (v1.2 Editorial UI) for nutrition & macros, hydration, diuresis, body temperature, blood pressure, and mood.",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#1e1e20",
+  "lang": "uk",
+  "categories": ["health", "fitness", "medical", "lifestyle"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Швидкий запис",
+      "short_name": "Додати",
+      "description": "Відкрити Artorias для швидкого запису",
+      "url": "./?quick=1",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

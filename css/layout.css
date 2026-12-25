@@ -1,0 +1,41 @@
+/* Artorias v1.2 — Responsive Layout, Safe Areas & Print Styles */
+header.sticky { padding-top: env(safe-area-inset-top, 0px); }
+.ed-dock-wrap { padding-bottom: max(1rem, env(safe-area-inset-bottom, 1rem)); }
+.modal-footer-safe { padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
+#toast-root { top: calc(1rem + env(safe-area-inset-top, 0px)); }
+
+body.dash-lock { height: 100dvh; overflow: hidden; }
+
+/* Proportional Dashboard Grid — 2 cols on mobile, 3 cols on tablet & desktop */
+.dash-grid {
+  --gap: clamp(5px, 1dvh, 10px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--dash-rows, 5), minmax(0, 1fr));
+  gap: var(--gap);
+  grid-auto-flow: dense;
+  height: 100%;
+  min-height: 0;
+}
+
+@media (min-width: 768px) {
+  .dash-grid {
+    --gap: clamp(8px, 1.3dvh, 14px);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media print {
+  body * { visibility: hidden; }
+  #print-report-area, #print-report-area * { visibility: visible; }
+  #print-report-area {
+    position: fixed;
+    inset: 0;
+    padding: 24px;
+    background: white !important;
+    color: #111 !important;
+    overflow: visible !important;
+    z-index: 9999;
+  }
+  .no-print { display: none !important; }
+}

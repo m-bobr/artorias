@@ -1,0 +1,929 @@
+// Master controller: rendering, modal orchestration, CSV/JSON export & event delegation
+import {
+  SCHEMA_VERSION, DRINK_TYPES, DIURESIS_COLORS, BP_CONTEXTS,
+  SPO2_CONTEXTS, STOOL_AMOUNTS, WEIGHT_CONTEXTS
+} from '../core/constants.js';
+import { tr } from '../core/i18n.js';
+import {
+  parseDate, fmtDate, addDays, todayStr, nowTimeStr, uid,
+  clampNum, calcNutrition, moodFromCoords, classifyBP, classifySpo2
+} from '../core/clinical.js';
+import {
+  store, ui, versionRank, getActiveCategories,
+  persistState, saveSnapshot, getDashCols
+} from '../core/state.js';
+import {
+  defaultState, createDemoEntries, loadState, loadSnapshots, saveSnapshots,
+  applyTheme, isDarkActive, setQuotaErrorHandler
+} from '../core/storage.js';
+import { getVisibleEntries, getDayStats, getPrevWeightEntry } from '../core/analytics.js';
+import { getAllLocalFoods, searchLocalFoods, searchOpenFoodFacts, lookupBarcodeOFF } from '../core/food-api.js';
+import { renderHeader, renderSickModeBanner } from '../components/header.js';
+import { renderDayCard } from '../components/timeline.js';
+import { renderQuickAddModal, renderWidgetScreen, renderWidgetScreenInner } from '../components/forms.js';
+import { renderVersionsModal, renderRecipeModal, renderReportModal, showToast } from '../components/modals.js';
+import { renderDashboardTab, initDashInteractions } from '../views/dashboard.js';
+import { renderDayTab } from '../views/day.js';
+import { renderCalendarControls, renderMonthGrid, renderWeekView, renderYearView } from '../views/calendar.js';
+import { renderAnalyticsTab } from '../views/analytics.js';
+import { renderProfileTab } from '../views/profile.js';
+
+let _initialized = false;
+
+export function initApp() {
+  if (_initialized) return;
+  _initialized = true;
+
+  setQuotaErrorHandler(() => {
+    if (document.getElementById('toast-root')) showToast(tr('toastStorageFull'));
+  });
+
+  function render() {
+  const app = document.getElementById('app');
+  let mainHtml = '';
+
+  if (ui.tab === 'dashboard') {
+    mainHtml = renderDashboardTab();
+  } else if (ui.tab === 'widget') {
+    mainHtml = renderWidgetScreen();
+  } else if (ui.tab === 'day') {
+    mainHtml = renderDayTab();
+  } else if (ui.tab === 'calendar') {
+    let calContent = '';
+    if (ui.calView === 'day') calContent = `<div class="max-w-3xl mx-auto">${renderDayCard()}</div>`;
+    else if (ui.calView === 'month') calContent = renderMonthGrid();
+    else if (ui.calView === 'week') calContent = renderWeekView();
+    else if (ui.calView === 'year') calContent = renderYearView();
+
+    mainHtml = `
+      ${renderSickModeBanner()}
+      ${renderCalendarControls()}
+      <div class="min-w-0">${calContent}</div>
+    `;
+  } else if (ui.tab === 'analytics') {
+    mainHtml = renderAnalyticsTab();
+  } else if (ui.tab === 'profile') {
+    mainHtml = renderProfileTab();
+  }
+
+  const isLocked = ui.tab === 'dashboard' || ui.tab === 'widget';
+  document.body.classList.toggle('dash-lock', isLocked);
+  app.className = isLocked
+    ? 'h-[100dvh] flex flex-col overflow-hidden'
+    : 'min-h-screen pb-24 sm:pb-12';
+
+  app.innerHTML = `
+    ${renderHeader()}
+    ${isLocked ? `
+      <main class="w-full max-w-4xl mx-auto px-3 sm:px-4 md:px-6 pt-1 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] flex-1 min-h-0 flex flex-col overflow-hidden">
+        ${mainHtml}
+      </main>
+    ` : `
+      <main class="max-w-4xl mx-auto px-3 sm:px-4 md:px-6 pt-2 pb-28">
+        ${mainHtml}
+      </main>
+    `}
+  `;
+
+  renderModal();
+}
+
+function renderModal() {
+  const root = document.getElementById('modal-root');
+  if (!root) return;
+  if (ui.modal === 'quickAdd') root.innerHTML = renderQuickAddModal();
+  else if (ui.modal === 'versions') root.innerHTML = renderVersionsModal();
+  else if (ui.modal === 'recipe') root.innerHTML = renderRecipeModal();
+  else if (ui.modal === 'report') root.innerHTML = renderReportModal();
+  else {
+    root.innerHTML = '';
+    if (ui.tab === 'widget') {
+      const ws = document.getElementById('widget-screen-root');
+      if (ws) ws.innerHTML = renderWidgetScreenInner();
+    }
+  }
+
+  // Bind 2D mood grid pointer interaction if present
+  const grid = document.getElementById('mood-2d-grid');
+  if (grid) {
+    const updateCoords = (ev) => {
+      const rect = grid.getBoundingClientRect();
+      const x = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+      const y = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height));
+      ui.moodPleasant = Math.round((1 + x * 9) * 10) / 10;
+      ui.moodEnergy = Math.round((1 + (1 - y) * 9) * 10) / 10;
+      renderModal();
+    };
+    grid.addEventListener('pointerdown', updateCoords);
+  }
+}
+
+function initQaFormState(defaultCat = null, editEntry = null) {
+  ui.editingId = editEntry ? editEntry.id : null;
+  ui.qaCat = editEntry ? editEntry.category : (defaultCat || (ui.activeFilters.length === 1 ? ui.activeFilters[0] : 'food'));
+  ui.qaTime = editEntry ? (editEntry.time || nowTimeStr()) : nowTimeStr();
+  ui.qaNote = editEntry ? (editEntry.note || '') : '';
+  ui.foodQuery = '';
+  ui.foodApiResults = [];
+  ui.foodApiStatus = 'idle';
+  ui.foodBarcode = '';
+
+  if (editEntry && editEntry.category === 'food') {
+    ui.selectedFood = {
+      id: 'edit', uk: editEntry.foodName, en: editEntry.foodName,
+      kcal: editEntry.grams ? Math.round(editEntry.kcal / editEntry.grams * 100) : editEntry.kcal,
+      p: editEntry.grams ? Math.round((editEntry.protein || 0) / editEntry.grams * 1000) / 10 : 0,
+      f: editEntry.grams ? Math.round((editEntry.fat || 0) / editEntry.grams * 1000) / 10 : 0,
+      c: editEntry.grams ? Math.round((editEntry.carbs || 0) / editEntry.grams * 1000) / 10 : 0,
+      fiber: editEntry.grams ? Math.round((editEntry.fiber || 0) / editEntry.grams * 1000) / 10 : 0,
+      unitG: 100, portionG: editEntry.grams || 150, source: editEntry.source || 'local'
+    };
+    ui.foodGrams = editEntry.grams || 100;
+    ui.foodMealSlot = editEntry.mealSlot || 'lunch';
+  } else {
+    ui.selectedFood = null;
+    ui.foodGrams = 150;
+    const hr = new Date().getHours();
+    ui.foodMealSlot = hr < 11 ? 'breakfast' : hr < 16 ? 'lunch' : hr < 21 ? 'dinner' : 'snack';
+  }
+
+  if (editEntry && editEntry.category === 'water') {
+    ui.waterMl = editEntry.ml || 250;
+    ui.waterDrink = editEntry.drinkType || 'water';
+  } else {
+    ui.waterMl = 250; ui.waterDrink = 'water'; ui.waterLogKcal = false;
+  }
+
+  if (editEntry && editEntry.category === 'diuresis') {
+    ui.diuresisMl = editEntry.ml || 250;
+    ui.diuresisColor = editEntry.diuresisColor || 'pale';
+    ui.diuresisTags = [...(editEntry.diuresisTags || [])];
+  } else {
+    ui.diuresisMl = 250; ui.diuresisColor = 'pale'; ui.diuresisTags = [];
+  }
+
+  if (editEntry && editEntry.category === 'temp') {
+    ui.tempC = editEntry.tempC || 36.6;
+    ui.tempMethod = editEntry.method || 'axillary';
+    ui.tempSymptoms = [...(editEntry.symptoms || [])];
+    ui.tempMedTaken = Boolean(editEntry.medTaken);
+    ui.tempMedName = editEntry.medName || 'Ібупрофен';
+    ui.tempMedDose = editEntry.medDose || '400 мг';
+  } else {
+    ui.tempC = 36.6; ui.tempMethod = 'axillary'; ui.tempSymptoms = []; ui.tempMedTaken = false;
+  }
+
+  if (editEntry && editEntry.category === 'bp') {
+    ui.bpSys = editEntry.sys || 120; ui.bpDia = editEntry.dia || 80; ui.bpPulse = editEntry.pulse || 68;
+    ui.bpContext = [...(editEntry.bpContext || ['rest'])];
+    ui.bpMedTaken = Boolean(editEntry.bpMedTaken);
+  } else {
+    ui.bpSys = 120; ui.bpDia = 80; ui.bpPulse = 68; ui.bpContext = ['rest']; ui.bpMedTaken = false;
+  }
+
+  if (editEntry && editEntry.category === 'spo2') {
+    ui.spo2Val = editEntry.spo2 || 98;
+    ui.spo2Pulse = editEntry.pulse || 68;
+    ui.spo2Context = [...(editEntry.spo2Context || ['rest'])];
+  } else {
+    ui.spo2Val = 98; ui.spo2Pulse = 68; ui.spo2Context = ['rest'];
+  }
+
+  if (editEntry && editEntry.category === 'stool') {
+    ui.stoolBristol = editEntry.bristol || 4;
+    ui.stoolAmount = editEntry.stoolAmount || 'medium';
+    ui.stoolTags = [...(editEntry.stoolTags || [])];
+  } else {
+    ui.stoolBristol = 4; ui.stoolAmount = 'medium'; ui.stoolTags = [];
+  }
+
+  if (editEntry && editEntry.category === 'weight') {
+    ui.weightKg = editEntry.weightKg || store.state.profile.weightKg || 70;
+    ui.weightContext = [...(editEntry.weightContext || ['fasting'])];
+  } else {
+    const latestW = getPrevWeightEntry(ui.selectedDate, '23:59');
+    ui.weightKg = latestW ? Number(latestW.weightKg) : (Number(store.state.profile.weightKg) || 70);
+    ui.weightContext = ['fasting'];
+  }
+
+  if (editEntry && editEntry.category === 'mood') {
+    ui.moodEnergy = editEntry.moodEnergy || 6.5;
+    ui.moodPleasant = editEntry.moodPleasant || 7.5;
+    ui.moodTriggers = [...(editEntry.moodTriggers || [])];
+  } else {
+    ui.moodEnergy = 6.5; ui.moodPleasant = 7.5; ui.moodTriggers = [];
+  }
+}
+
+function openQuickAdd(defaultCat = null, editEntry = null) {
+  if (ui.tab === 'widget') {
+    ui.tab = 'dashboard';
+    ui.widgetCat = null;
+    render();
+  }
+  initQaFormState(defaultCat, editEntry);
+  ui.modal = 'quickAdd';
+  renderModal();
+}
+
+function openWidgetScreen(cat, editEntry = null) {
+  initQaFormState(cat, editEntry);
+  ui.modal = null;
+  ui.widgetCat = cat;
+  ui.tab = 'widget';
+  render();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function saveQuickAdd() {
+  const rank = versionRank(store.state.activeVersion);
+  const timeVal = document.getElementById('qa-time')?.value || ui.qaTime || nowTimeStr();
+  const noteVal = document.getElementById('qa-note')?.value || '';
+  const base = {
+    id: ui.editingId || uid(),
+    date: ui.selectedDate,
+    time: timeVal,
+    category: ui.qaCat,
+    note: noteVal.trim()
+  };
+
+  let extraEntries = [];
+
+  if (ui.qaCat === 'food') {
+    if (rank < 3) {
+      const name = document.getElementById('qa-simple-food')?.value?.trim() || tr('cat_food');
+      const kcal = Math.max(0, Number(document.getElementById('qa-simple-kcal')?.value) || 0);
+      Object.assign(base, { foodName: name, mealSlot: 'lunch', grams: 100, kcal, protein: 0, fat: 0, carbs: 0, fiber: 0, source: 'manual' });
+    } else {
+      if (!ui.selectedFood) {
+        const matches = searchLocalFoods(ui.foodQuery);
+        if (matches.length) ui.selectedFood = matches[0];
+        else {
+          showToast(store.state.lang === 'uk' ? 'Оберіть страву зі списку' : 'Select a dish from the list');
+          return;
+        }
+      }
+      const g = Math.max(1, Number(document.getElementById('qa-food-grams')?.value) || ui.foodGrams || 100);
+      const calc = calcNutrition(ui.selectedFood, g);
+      Object.assign(base, {
+        foodName: store.state.lang === 'uk' ? ui.selectedFood.uk : ui.selectedFood.en,
+        mealSlot: ui.foodMealSlot,
+        grams: g,
+        kcal: calc.kcal, protein: calc.protein, fat: calc.fat, carbs: calc.carbs, fiber: calc.fiber,
+        source: ui.selectedFood.source || 'local'
+      });
+    }
+  } else if (ui.qaCat === 'water') {
+    const ml = Math.max(10, Number(document.getElementById('qa-water-custom')?.value) || ui.waterMl || 250);
+    const dr = DRINK_TYPES.find(d => d.id === ui.waterDrink) || DRINK_TYPES[0];
+    const eff = Math.round(ml * (rank >= 3 ? dr.factor : 1));
+    const caf = Math.round((ml / 100) * dr.cafPer100);
+    const dk = Math.round((ml / 100) * dr.kcalPer100);
+    Object.assign(base, {
+      ml, effectiveMl: eff, drinkType: dr.id, hydrationFactor: dr.factor, caffeineMg: caf, drinkKcal: dk
+    });
+    if (rank >= 3 && ui.waterLogKcal && dk >= 10 && !ui.editingId) {
+      extraEntries.push({
+        id: uid(), date: ui.selectedDate, time: timeVal, category: 'food',
+        foodName: `${store.state.lang === 'uk' ? dr.uk : dr.en} (${ml} мл)`,
+        mealSlot: 'snack', grams: ml, kcal: dk, protein: 0, fat: 0, carbs: Math.round(dk / 4), fiber: 0, source: 'drink', note: ''
+      });
+    }
+  } else if (ui.qaCat === 'diuresis') {
+    const ml = Math.max(10, Number(document.getElementById('qa-diuresis-custom')?.value) || ui.diuresisMl || 250);
+    Object.assign(base, {
+      ml,
+      diuresisColor: ui.diuresisColor || 'pale',
+      diuresisTags: [...ui.diuresisTags]
+    });
+  } else if (ui.qaCat === 'temp') {
+    const medName = document.getElementById('qa-med-name')?.value?.trim() || ui.tempMedName;
+    const medDose = document.getElementById('qa-med-dose')?.value?.trim() || ui.tempMedDose;
+    Object.assign(base, {
+      tempC: Math.round(Number(ui.tempC) * 10) / 10,
+      method: ui.tempMethod,
+      symptoms: [...ui.tempSymptoms],
+      medTaken: Boolean(ui.tempMedTaken),
+      medName: ui.tempMedTaken ? medName : '',
+      medDose: ui.tempMedTaken ? medDose : ''
+    });
+  } else if (ui.qaCat === 'bp') {
+    const sys = Math.max(50, Number(document.getElementById('qa-bp-sys')?.value) || ui.bpSys || 120);
+    const dia = Math.max(30, Number(document.getElementById('qa-bp-dia')?.value) || ui.bpDia || 80);
+    const pulse = Math.max(30, Number(document.getElementById('qa-bp-pulse')?.value) || ui.bpPulse || 68);
+    Object.assign(base, {
+      sys, dia, pulse, bpContext: [...ui.bpContext], bpMedTaken: Boolean(ui.bpMedTaken)
+    });
+  } else if (ui.qaCat === 'spo2') {
+    const spo2 = Math.round(clampNum(document.getElementById('qa-spo2-val')?.value ?? ui.spo2Val, 50, 100, 98));
+    const pulse = Math.round(clampNum(document.getElementById('qa-spo2-pulse')?.value ?? ui.spo2Pulse, 25, 240, 68));
+    Object.assign(base, {
+      spo2, pulse, spo2Context: [...ui.spo2Context]
+    });
+  } else if (ui.qaCat === 'stool') {
+    Object.assign(base, {
+      bristol: Math.round(clampNum(ui.stoolBristol, 1, 7, 4)),
+      stoolAmount: ['small', 'medium', 'large'].includes(ui.stoolAmount) ? ui.stoolAmount : 'medium',
+      stoolTags: [...ui.stoolTags]
+    });
+  } else if (ui.qaCat === 'weight') {
+    const weightKg = Math.round(clampNum(document.getElementById('qa-weight-kg')?.value ?? ui.weightKg, 20, 350, 70) * 10) / 10;
+    Object.assign(base, {
+      weightKg,
+      weightContext: [...ui.weightContext]
+    });
+    if (!ui.editingId && ui.selectedDate === todayStr()) {
+      store.state.profile.weightKg = weightKg;
+    }
+  } else if (ui.qaCat === 'mood') {
+    Object.assign(base, {
+      moodEnergy: ui.moodEnergy,
+      moodPleasant: ui.moodPleasant,
+      moodLabel: moodFromCoords(ui.moodEnergy, ui.moodPleasant, store.state.lang),
+      moodTriggers: [...ui.moodTriggers]
+    });
+  }
+
+  if (ui.editingId) {
+    const idx = store.state.entries.findIndex(e => e.id === ui.editingId);
+    if (idx >= 0) store.state.entries[idx] = base;
+  } else {
+    store.state.entries.push(base, ...extraEntries);
+  }
+
+  persistState();
+  const fromWidget = ui.tab === 'widget' && !ui.modal;
+  ui.modal = null;
+  ui.editingId = null;
+  if (fromWidget) {
+    ui.tab = 'dashboard';
+    ui.widgetCat = null;
+  }
+  render();
+  showToast(tr('toastSaved'));
+}
+
+function exportCSV() {
+  const header = ['Date','Time','Category','Summary','Kcal','Protein','Fat','Carbs','Water_ml','Effective_ml','Caffeine_mg','Diuresis_ml','Diuresis_Color','Temp_C','Med','BP_SYS','BP_DIA','Pulse','SpO2_pct','Stool_Bristol','Stool_Amount','Weight_kg','Mood_Energy','Mood_Pleasant','Note'];
+  const rows = getVisibleEntries()
+    .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))
+    .map(e => [
+      e.date, e.time, e.category,
+      e.foodName || e.drinkType || e.moodLabel || (e.category === 'diuresis' ? 'diuresis' : (e.category === 'spo2' ? 'spo2' : (e.category === 'stool' ? 'stool' : (e.category === 'weight' ? 'weight' : '')))),
+      e.kcal ?? '', e.protein ?? '', e.fat ?? '', e.carbs ?? '',
+      e.category === 'water' ? (e.ml ?? '') : '', e.effectiveMl ?? '', e.caffeineMg ?? '',
+      e.category === 'diuresis' ? (e.ml ?? '') : '', e.diuresisColor ?? '',
+      e.tempC ?? '', e.medTaken ? `${e.medName} ${e.medDose}` : '',
+      e.sys ?? '', e.dia ?? '', e.pulse ?? '',
+      e.spo2 ?? '',
+      e.bristol ?? '', e.stoolAmount ?? '',
+      e.weightKg ?? '',
+      e.moodEnergy ?? '', e.moodPleasant ?? '',
+      (e.note || '').replace(/"/g, '""')
+    ].map(v => `"${v}"`).join(','));
+  const csv = '\uFEFF' + [header.join(','), ...rows].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `artorias_export_${todayStr()}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(store.state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `artorias_backup_${store.state.activeVersion}_${todayStr()}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function buildShareLink(sh) {
+  const cutoff = sh.days ? addDays(todayStr(), -(sh.days - 1)) : '0000-01-01';
+  const filtered = store.state.entries
+    .filter(e => sh.categories.includes(e.category) && e.date >= cutoff)
+    .map(e => sh.hideNotes ? Object.assign({}, e, { note: '' }) : e);
+  const payload = {
+    share: sh,
+    profile: { name: store.state.profile.name, kcalGoal: store.state.profile.kcalGoal, waterGoal: store.state.profile.waterGoal },
+    entries: filtered.slice(-80)
+  };
+  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  const base = location.href.split('#')[0];
+  return `${base}#artorias_share=${b64}`;
+}
+
+// Global click handler
+document.addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-action]');
+  if (!btn) return;
+  const act = btn.dataset.action;
+
+  if (act === 'set-tab') { ui.tab = btn.dataset.tab; render(); }
+  else if (act === 'open-day-tab') {
+    if (btn.dataset.date) { ui.selectedDate = btn.dataset.date; ui.cursorDate = btn.dataset.date; }
+    ui.tab = 'day'; render();
+  }
+  else if (act === 'go-calendar') { ui.cursorDate = ui.selectedDate; ui.tab = 'calendar'; render(); }
+  else if (act === 'dash-today') { ui.selectedDate = todayStr(); ui.cursorDate = todayStr(); render(); }
+  else if (act === 'dash-prev' || act === 'dash-next') {
+    const next = addDays(ui.selectedDate, act === 'dash-next' ? 1 : -1);
+    ui.selectedDate = next; ui.cursorDate = next; render();
+  }
+  else if (act === 'toggle-theme') {
+    applyTheme(isDarkActive() ? 'light' : 'dark');
+    render();
+  }
+  else if (act === 'toggle-lang') { store.state.lang = store.state.lang === 'uk' ? 'en' : 'uk'; persistState(); render(); }
+  else if (act === 'toggle-sick') { store.state.profile.sickMode = !store.state.profile.sickMode; persistState(); render(); }
+  else if (act === 'exit-guest') { ui.guestShare = null; if (location.hash.startsWith('#artorias_share=')) history.replaceState(null, '', location.pathname); store.state = loadState(); render(); }
+  else if (act === 'open-versions') { ui.modal = 'versions'; renderModal(); }
+  else if (act === 'close-modal') { ui.modal = null; ui.editingId = null; renderModal(); }
+  else if (act === 'close-modal-bg') { if (ev.target === btn) { ui.modal = null; ui.editingId = null; renderModal(); } }
+  else if (act === 'set-cal-view') {
+    ui.calView = btn.dataset.view;
+    if (ui.calView === 'day') ui.cursorDate = ui.selectedDate;
+    render();
+  }
+  else if (act === 'cal-today') { ui.cursorDate = todayStr(); ui.selectedDate = todayStr(); render(); }
+  else if (act === 'cal-prev' || act === 'cal-next') {
+    const dir = act === 'cal-next' ? 1 : -1;
+    const d = parseDate(ui.cursorDate);
+    if (ui.calView === 'month') { d.setDate(1); d.setMonth(d.getMonth() + dir); }
+    else if (ui.calView === 'year') d.setFullYear(d.getFullYear() + dir);
+    else if (ui.calView === 'week') d.setDate(d.getDate() + dir * 7);
+    else { d.setDate(d.getDate() + dir); ui.selectedDate = fmtDate(d); }
+    ui.cursorDate = fmtDate(d);
+    render();
+  }
+  else if (act === 'select-date' || act === 'select-month-date') {
+    ui.selectedDate = btn.dataset.date;
+    ui.cursorDate = btn.dataset.date;
+    ui.calView = 'day';
+    render();
+  }
+  else if (act === 'jump-month') {
+    ui.cursorDate = `${btn.dataset.year}-${String(Number(btn.dataset.month) + 1).padStart(2, '0')}-01`;
+    ui.calView = 'month'; render();
+  }
+  else if (act === 'jump-day') {
+    ui.selectedDate = btn.dataset.date; ui.cursorDate = btn.dataset.date; ui.calView = 'day'; render();
+  }
+  else if (act === 'filter-clear') { ui.activeFilters = []; render(); }
+  else if (act === 'filter-toggle') {
+    const c = btn.dataset.cat;
+    ui.activeFilters = ui.activeFilters.includes(c) ? ui.activeFilters.filter(x => x !== c) : [...ui.activeFilters, c];
+    render();
+  }
+  else if (act === 'toggle-legend') { ui.showLegend = !ui.showLegend; render(); }
+  else if (act === 'open-quick-add') { openQuickAdd(); }
+  else if (act === 'quick-cat') { openQuickAdd(btn.dataset.cat); }
+  else if (act === 'quick-water') {
+    const ml = Number(btn.dataset.ml) || 250;
+    store.state.entries.push({
+      id: uid(), date: ui.selectedDate, time: nowTimeStr(), category: 'water',
+      ml, effectiveMl: ml, drinkType: 'water', hydrationFactor: 1, caffeineMg: 0, drinkKcal: 0, note: ''
+    });
+    persistState(); render(); showToast(`💧 +${ml} ${tr('ml')}`);
+  }
+  else if (act === 'widget-diuresis-color') {
+    ui.widgetDiuresisColor = btn.dataset.color || 'pale';
+    render();
+  }
+  else if (act === 'quick-diuresis') {
+    const ml = Number(btn.dataset.ml) || 250;
+    const colorId = btn.dataset.color || ui.widgetDiuresisColor || 'pale';
+    const colObj = DIURESIS_COLORS.find(c => c.id === colorId) || DIURESIS_COLORS[1];
+    store.state.entries.push({
+      id: uid(), date: ui.selectedDate, time: nowTimeStr(), category: 'diuresis',
+      ml, diuresisColor: colObj.id, diuresisTags: [], note: ''
+    });
+    persistState(); render(); showToast(`🟣 ${tr('cat_diuresis')} +${ml} ${tr('ml')} · ${store.state.lang === 'uk' ? colObj.uk : colObj.en}`);
+  }
+  else if (act === 'open-widget-screen') { openWidgetScreen(btn.dataset.cat); }
+  else if (act === 'close-widget-screen') { ui.editingId = null; ui.widgetCat = null; ui.tab = 'dashboard'; render(); }
+  else if (act === 'cancel-widget-edit') { openWidgetScreen(ui.widgetCat || ui.qaCat); }
+  else if (act === 'edit-entry') {
+    const entry = store.state.entries.find(e => e.id === btn.dataset.id);
+    if (entry) {
+      if (ui.tab === 'widget' && entry.category === ui.widgetCat) openWidgetScreen(entry.category, entry);
+      else openQuickAdd(entry.category, entry);
+    }
+  }
+  else if (act === 'delete-entry') {
+    store.state.entries = store.state.entries.filter(e => e.id !== btn.dataset.id);
+    persistState(); render(); showToast(tr('toastDeleted'));
+  }
+  // Quick Add interactions
+  else if (act === 'qa-cat') { ui.qaCat = btn.dataset.cat; renderModal(); }
+  else if (act === 'qa-meal-slot') { ui.foodMealSlot = btn.dataset.slot; renderModal(); }
+  else if (act === 'pick-local-food') {
+    const f = getAllLocalFoods().find(x => x.id === btn.dataset.id);
+    if (f) { ui.selectedFood = f; ui.foodGrams = f.portionG || 150; renderModal(); }
+  }
+  else if (act === 'pick-api-food') {
+    const f = ui.foodApiResults[Number(btn.dataset.idx)];
+    if (f) { ui.selectedFood = f; ui.foodGrams = f.portionG || 100; renderModal(); }
+  }
+  else if (act === 'clear-selected-food') { ui.selectedFood = null; renderModal(); }
+  else if (act === 'set-grams') { ui.foodGrams = Number(btn.dataset.g) || 100; renderModal(); }
+  else if (act === 'search-off-api') { searchOpenFoodFacts(ui.foodQuery, renderModal, showToast); }
+  else if (act === 'lookup-barcode') { lookupBarcodeOFF(ui.foodBarcode, renderModal, showToast); }
+  else if (act === 'repeat-food') {
+    const src = store.state.entries.find(e => e.id === btn.dataset.id);
+    if (src) {
+      const clone = Object.assign({}, src, { id: uid(), date: ui.selectedDate, time: nowTimeStr() });
+      store.state.entries.push(clone);
+      const fromWidget = ui.tab === 'widget' && !ui.modal;
+      persistState();
+      ui.modal = null;
+      if (fromWidget) { ui.tab = 'dashboard'; ui.widgetCat = null; }
+      render();
+      showToast(tr('toastSaved'));
+    }
+  }
+  else if (act === 'qa-water-ml') { ui.waterMl = Number(btn.dataset.ml) || 250; renderModal(); }
+  else if (act === 'qa-drink-type') { ui.waterDrink = btn.dataset.drink; renderModal(); }
+  else if (act === 'qa-diuresis-ml') { ui.diuresisMl = Number(btn.dataset.ml) || 250; renderModal(); }
+  else if (act === 'qa-diuresis-color') { ui.diuresisColor = btn.dataset.color; renderModal(); }
+  else if (act === 'qa-diuresis-tag') {
+    const tg = btn.dataset.tag;
+    ui.diuresisTags = ui.diuresisTags.includes(tg) ? ui.diuresisTags.filter(x => x !== tg) : [...ui.diuresisTags, tg];
+    renderModal();
+  }
+  else if (act === 'qa-temp-step') {
+    ui.tempC = Math.max(34.0, Math.min(42.5, Math.round((Number(ui.tempC) + Number(btn.dataset.delta)) * 10) / 10));
+    renderModal();
+  }
+  else if (act === 'qa-temp-method') { ui.tempMethod = btn.dataset.method; renderModal(); }
+  else if (act === 'qa-temp-sym') {
+    const s = btn.dataset.sym;
+    ui.tempSymptoms = ui.tempSymptoms.includes(s) ? ui.tempSymptoms.filter(x => x !== s) : [...ui.tempSymptoms, s];
+    renderModal();
+  }
+  else if (act === 'qa-temp-drug-preset') { ui.tempMedName = btn.dataset.name; ui.tempMedDose = btn.dataset.dose; renderModal(); }
+  else if (act === 'qa-bp-ctx') {
+    const c = btn.dataset.ctx;
+    ui.bpContext = ui.bpContext.includes(c) ? ui.bpContext.filter(x => x !== c) : [...ui.bpContext, c];
+    renderModal();
+  }
+  else if (act === 'qa-spo2-step') {
+    ui.spo2Val = Math.max(50, Math.min(100, Math.round(Number(ui.spo2Val || 98) + Number(btn.dataset.delta))));
+    renderModal();
+  }
+  else if (act === 'qa-spo2-preset') {
+    ui.spo2Val = Math.max(50, Math.min(100, Number(btn.dataset.val) || 98));
+    renderModal();
+  }
+  else if (act === 'qa-spo2-ctx') {
+    const c = btn.dataset.ctx;
+    ui.spo2Context = ui.spo2Context.includes(c) ? ui.spo2Context.filter(x => x !== c) : [...ui.spo2Context, c];
+    renderModal();
+  }
+  else if (act === 'qa-stool-bristol') {
+    ui.stoolBristol = Math.max(1, Math.min(7, Number(btn.dataset.type) || 4));
+    renderModal();
+  }
+  else if (act === 'qa-stool-amount') {
+    ui.stoolAmount = ['small', 'medium', 'large'].includes(btn.dataset.amt) ? btn.dataset.amt : 'medium';
+    renderModal();
+  }
+  else if (act === 'qa-stool-tag') {
+    const tg = btn.dataset.tag;
+    ui.stoolTags = ui.stoolTags.includes(tg) ? ui.stoolTags.filter(x => x !== tg) : [...ui.stoolTags, tg];
+    renderModal();
+  }
+  else if (act === 'qa-weight-step') {
+    ui.weightKg = Math.round(Math.max(20, Math.min(350, Number(ui.weightKg || 70) + Number(btn.dataset.delta))) * 10) / 10;
+    renderModal();
+  }
+  else if (act === 'qa-weight-ctx') {
+    const c = btn.dataset.ctx;
+    ui.weightContext = ui.weightContext.includes(c) ? ui.weightContext.filter(x => x !== c) : [...ui.weightContext, c];
+    renderModal();
+  }
+  else if (act === 'qa-mood-simple') { ui.moodEnergy = Number(btn.dataset.e); ui.moodPleasant = Number(btn.dataset.p); renderModal(); }
+  else if (act === 'qa-mood-trig') {
+    const t = btn.dataset.trig;
+    ui.moodTriggers = ui.moodTriggers.includes(t) ? ui.moodTriggers.filter(x => x !== t) : [...ui.moodTriggers, t];
+    renderModal();
+  }
+  else if (act === 'save-qa') { saveQuickAdd(); }
+  // Recipe Builder
+  else if (act === 'open-recipe') { ui.modal = 'recipe'; ui.recipeName = ''; ui.recipeIngredients = []; ui.recipeIngSearch = ''; renderModal(); }
+  else if (act === 'back-to-qa') { ui.modal = ui.tab === 'widget' ? null : 'quickAdd'; renderModal(); }
+  else if (act === 'recipe-mode') { ui.recipeMode = btn.dataset.mode; renderModal(); }
+  else if (act === 'rec-add-ing') {
+    const f = getAllLocalFoods().find(x => x.id === btn.dataset.id);
+    if (f) { ui.recipeIngredients.push({ food: f, grams: f.portionG || 100 }); renderModal(); }
+  }
+  else if (act === 'rec-del-ing') { ui.recipeIngredients.splice(Number(btn.dataset.idx), 1); renderModal(); }
+  else if (act === 'save-recipe') {
+    const name = (document.getElementById('rec-name')?.value || ui.recipeName || '').trim();
+    if (!name) { showToast(store.state.lang === 'uk' ? 'Введіть назву страви' : 'Enter dish name'); return; }
+    let foodObj;
+    if (ui.recipeMode === 'simple') {
+      foodObj = {
+        id: 'cust_' + uid(), uk: name, en: name, source: 'custom',
+        kcal: Number(document.getElementById('rec-kcal')?.value) || ui.recipeSimple.kcal || 0,
+        p: Number(document.getElementById('rec-p')?.value) || ui.recipeSimple.p || 0,
+        f: Number(document.getElementById('rec-f')?.value) || ui.recipeSimple.f || 0,
+        c: Number(document.getElementById('rec-c')?.value) || ui.recipeSimple.c || 0,
+        fiber: 0, unitUk: '1 порція', unitEn: '1 serving', unitG: 150, portionG: 150
+      };
+    } else {
+      const totG = ui.recipeIngredients.reduce((s, it) => s + Number(it.grams || 0), 0);
+      if (totG <= 0) { showToast(store.state.lang === 'uk' ? 'Додайте хоча б 1 інгредієнт' : 'Add at least 1 ingredient'); return; }
+      const sum = ui.recipeIngredients.reduce((acc, it) => {
+        const n = calcNutrition(it.food, it.grams);
+        acc.kcal += n.kcal; acc.p += n.protein; acc.f += n.fat; acc.c += n.carbs; acc.fiber += n.fiber;
+        return acc;
+      }, { kcal: 0, p: 0, f: 0, c: 0, fiber: 0 });
+      foodObj = {
+        id: 'cust_' + uid(), uk: name, en: name, source: 'custom',
+        kcal: Math.round(sum.kcal / totG * 100),
+        p: Math.round(sum.p / totG * 1000) / 10,
+        f: Math.round(sum.f / totG * 1000) / 10,
+        c: Math.round(sum.c / totG * 1000) / 10,
+        fiber: Math.round(sum.fiber / totG * 1000) / 10,
+        unitUk: '1 порція', unitEn: '1 serving', unitG: Math.min(300, totG), portionG: Math.min(300, totG)
+      };
+    }
+    store.state.customFoods.unshift(foodObj);
+    persistState();
+    ui.selectedFood = foodObj;
+    ui.foodGrams = foodObj.portionG || 150;
+    ui.modal = ui.tab === 'widget' ? null : 'quickAdd';
+    renderModal();
+    showToast(tr('toastSaved'));
+  }
+  // Version Rollback & Snapshots
+  else if (act === 'switch-version') {
+    const target = btn.dataset.ver;
+    saveSnapshot(`Auto before ${store.state.activeVersion} → ${target}`);
+    store.state.activeVersion = target;
+    const validIds = getActiveCategories().map(c => c.id);
+    ui.activeFilters = ui.activeFilters.filter(id => validIds.includes(id));
+    persistState();
+    ui.modal = null;
+    render();
+    showToast(`${tr('toastVersion')}: ${target}`);
+  }
+  else if (act === 'create-snapshot') {
+    saveSnapshot(`${store.state.activeVersion} · ${nowTimeStr()}`);
+    renderModal();
+    showToast(tr('toastSaved'));
+  }
+  else if (act === 'restore-snapshot') {
+    const sn = loadSnapshots().find(x => x.id === btn.dataset.id);
+    if (sn && sn.data) {
+      store.state = Object.assign(defaultState(), JSON.parse(JSON.stringify(sn.data)));
+      persistState();
+      ui.modal = null;
+      render();
+      showToast(tr('toastRestored'));
+    }
+  }
+  // Analytics & Reports
+  else if (act === 'set-analytics-days') { ui.analyticsDays = Number(btn.dataset.days); render(); }
+  else if (act === 'open-report') { ui.reportType = btn.dataset.type; ui.reportDays = ui.analyticsDays; ui.modal = 'report'; renderModal(); }
+  else if (act === 'print-now') { window.print(); }
+  else if (act === 'export-csv') { exportCSV(); }
+  // Profile & Sharing
+  else if (act === 'auto-water') {
+    const w = Number(document.getElementById('prof-weight')?.value) || store.state.profile.weightKg || 70;
+    const goal = Math.round((w * 30) / 50) * 50;
+    const el = document.getElementById('prof-water');
+    if (el) el.value = goal;
+  }
+  else if (act === 'save-profile') {
+    store.state.profile.name = document.getElementById('prof-name')?.value?.trim() || store.state.profile.name;
+    store.state.profile.weightKg = Number(document.getElementById('prof-weight')?.value) || store.state.profile.weightKg;
+    store.state.profile.kcalGoal = Number(document.getElementById('prof-kcal')?.value) || store.state.profile.kcalGoal;
+    store.state.profile.waterGoal = Number(document.getElementById('prof-water')?.value) || store.state.profile.waterGoal;
+    persistState(); render(); showToast(tr('toastSaved'));
+  }
+  else if (act === 'select-share-preset') {
+    ui.sharePreset = btn.dataset.preset;
+    ui.shareHideNotes = (ui.sharePreset === 'family');
+    render();
+  }
+  else if (act === 'create-share') {
+    const map = {
+      doctor: { uk: 'Для лікаря', en: 'For Doctor', cats: ['bp', 'temp', 'spo2', 'stool', 'weight', 'water', 'diuresis'], days: 30 },
+      coach:  { uk: 'Для тренера / нутриціолога', en: 'For Coach', cats: ['food', 'water', 'weight'], days: 14 },
+      family: { uk: 'Для близьких', en: 'For Family', cats: ['temp', 'mood', 'water'], days: 14 }
+    };
+    const cfg = map[ui.sharePreset] || map.doctor;
+    const exp = document.getElementById('share-expiry')?.value || ui.shareExpiry;
+    const hide = document.getElementById('share-hide-notes')?.checked ?? ui.shareHideNotes;
+    store.state.shares.unshift({
+      id: 'sh_' + uid(), preset: ui.sharePreset,
+      labelUk: cfg.uk, labelEn: cfg.en,
+      categories: cfg.cats, days: cfg.days, hideNotes: hide, expiry: exp, createdAt: Date.now()
+    });
+    persistState(); render(); showToast(tr('toastSaved'));
+  }
+  else if (act === 'preview-share') {
+    const sh = store.state.shares.find(s => s.id === btn.dataset.id);
+    if (sh) { ui.guestShare = sh; ui.tab = 'calendar'; ui.activeFilters = []; render(); }
+  }
+  else if (act === 'copy-share') {
+    const sh = store.state.shares.find(s => s.id === btn.dataset.id);
+    if (sh) {
+      const url = buildShareLink(sh);
+      if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
+      showToast(tr('toastCopied'));
+    }
+  }
+  else if (act === 'revoke-share') {
+    store.state.shares = store.state.shares.filter(s => s.id !== btn.dataset.id);
+    persistState(); render();
+  }
+  else if (act === 'export-json') { exportJSON(); }
+  else if (act === 'seed-demo') {
+    saveSnapshot('Before demo reload');
+    store.state.entries = createDemoEntries();
+    persistState(); render(); showToast(tr('toastSaved'));
+  }
+  else if (act === 'clear-all') {
+    saveSnapshot('Before clear');
+    store.state.entries = [];
+    persistState(); render(); showToast(tr('toastDeleted'));
+  }
+});
+
+// Live input / change delegation
+document.addEventListener('input', (ev) => {
+  const id = ev.target.id;
+  if (id === 'qa-food-search') {
+    ui.foodQuery = ev.target.value;
+    const pos = ev.target.selectionStart;
+    renderModal();
+    const inp = document.getElementById('qa-food-search');
+    if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch {} }
+  } else if (id === 'qa-barcode-input') {
+    ui.foodBarcode = ev.target.value;
+  } else if (id === 'qa-food-grams') {
+    ui.foodGrams = Math.max(0, Number(ev.target.value) || 0);
+    if (ui.selectedFood) {
+      const calc = calcNutrition(ui.selectedFood, ui.foodGrams);
+      const setTxt = (eid, v) => { const el = document.getElementById(eid); if (el) el.textContent = v; };
+      setTxt('qa-m-kcal', calc.kcal);
+      setTxt('qa-m-p', calc.protein);
+      setTxt('qa-m-f', calc.fat);
+      setTxt('qa-m-c', calc.carbs);
+      setTxt('qa-m-fib', calc.fiber);
+    }
+  } else if (id === 'qa-water-custom') {
+    ui.waterMl = Math.max(0, Number(ev.target.value) || 0);
+    const prev = document.getElementById('qa-water-preview');
+    if (prev) {
+      const dr = DRINK_TYPES.find(d => d.id === ui.waterDrink) || DRINK_TYPES[0];
+      const eff = Math.round(ui.waterMl * (versionRank(store.state.activeVersion) >= 3 ? dr.factor : 1));
+      const caf = Math.round((ui.waterMl / 100) * dr.cafPer100);
+      prev.innerHTML = `<span>💧 ${tr('effectiveHydration')}: <strong>${eff} ${tr('ml')}</strong></span>${caf > 0 ? `<span>☕ <strong>${caf} ${tr('mgCaf')}</strong></span>` : ''}`;
+    }
+  } else if (id === 'qa-diuresis-custom') {
+    ui.diuresisMl = Math.max(0, Number(ev.target.value) || 0);
+    const prev = document.getElementById('qa-diuresis-preview');
+    if (prev) {
+      const daySt = getDayStats(ui.selectedDate);
+      const editOldMl = ui.editingId ? (store.state.entries.find(x => x.id === ui.editingId)?.ml || 0) : 0;
+      const projOut = daySt.diuresisTotal - editOldMl + ui.diuresisMl;
+      const projBal = daySt.waterRaw - projOut;
+      prev.innerHTML = `<span>💧 ${tr('cat_water')}: <strong>${daySt.waterRaw} ${tr('ml')}</strong> · 🟣 ${tr('cat_diuresis')}: <strong>${projOut} ${tr('ml')}</strong></span><span>${tr('eodFluidBalance')}: <strong>${projBal > 0 ? '+' : ''}${projBal} ${tr('ml')}</strong></span>`;
+    }
+  } else if (id === 'qa-med-name') {
+    ui.tempMedName = ev.target.value;
+  } else if (id === 'qa-med-dose') {
+    ui.tempMedDose = ev.target.value;
+  } else if (id === 'qa-bp-sys' || id === 'qa-bp-dia') {
+    if (id === 'qa-bp-sys') ui.bpSys = Number(ev.target.value) || 120;
+    else ui.bpDia = Number(ev.target.value) || 80;
+    const zone = document.getElementById('qa-bp-zone');
+    if (zone) {
+      const cls = classifyBP(ui.bpSys, ui.bpDia);
+      zone.style.background = `${cls.color}1c`;
+      zone.innerHTML = `<span class="font-medium">WHO / ESC:</span><span class="font-bold" style="color:${cls.color}">${tr('bpZones')[cls.key]}</span>`;
+    }
+  } else if (id === 'qa-bp-pulse') {
+    ui.bpPulse = Number(ev.target.value) || 68;
+  } else if (id === 'qa-spo2-val') {
+    ui.spo2Val = Math.max(50, Math.min(100, Number(ev.target.value) || 98));
+    const zone = document.getElementById('qa-spo2-zone');
+    if (zone) {
+      const cls = classifySpo2(ui.spo2Val);
+      zone.style.background = `${cls.color}1c`;
+      zone.innerHTML = `<span class="font-medium">SpO₂:</span><span class="font-bold" style="color:${cls.color}">${tr('spo2Zones')[cls.key]}</span>`;
+    }
+  } else if (id === 'qa-spo2-pulse') {
+    ui.spo2Pulse = Number(ev.target.value) || 68;
+  } else if (id === 'qa-weight-kg') {
+    ui.weightKg = Math.round(clampNum(ev.target.value, 20, 350, 70) * 10) / 10;
+    const box = document.getElementById('qa-weight-delta');
+    if (box) {
+      const uk = store.state.lang === 'uk';
+      const prevW = getPrevWeightEntry(ui.selectedDate, ui.qaTime, ui.editingId);
+      if (prevW) {
+        const dW = Math.round((ui.weightKg - Number(prevW.weightKg)) * 10) / 10;
+        const dCol = dW <= 0 ? '#14b8a6' : '#f59e0b';
+        box.innerHTML = `<span class="text-[var(--muted-foreground)]">${uk ? 'Попередній:' : 'Previous:'} <strong class="text-[var(--foreground)] tabular-nums">${Number(prevW.weightKg).toFixed(1)} ${tr('kgUnit')}</strong></span><span class="font-bold tabular-nums" style="color:${dCol}">Δ ${dW > 0 ? '+' : ''}${dW.toFixed(1)} ${tr('kgUnit')}</span>`;
+      }
+    }
+  } else if (id === 'qa-note') {
+    ui.qaNote = ev.target.value;
+  } else if (id === 'qa-time') {
+    ui.qaTime = ev.target.value;
+  } else if (id === 'rec-name') {
+    ui.recipeName = ev.target.value;
+  } else if (id === 'rec-kcal') {
+    ui.recipeSimple.kcal = Number(ev.target.value) || 0;
+  } else if (id === 'rec-p') {
+    ui.recipeSimple.p = Number(ev.target.value) || 0;
+  } else if (id === 'rec-f') {
+    ui.recipeSimple.f = Number(ev.target.value) || 0;
+  } else if (id === 'rec-c') {
+    ui.recipeSimple.c = Number(ev.target.value) || 0;
+  } else if (id === 'rec-ing-search') {
+    ui.recipeIngSearch = ev.target.value;
+    const pos = ev.target.selectionStart; renderModal();
+    const inp = document.getElementById('rec-ing-search'); if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch {} }
+  } else if (ev.target.dataset.action === 'rec-ing-g') {
+    const idx = Number(ev.target.dataset.idx);
+    if (ui.recipeIngredients[idx]) {
+      ui.recipeIngredients[idx].grams = Math.max(1, Number(ev.target.value) || 1);
+      const prev = document.getElementById('rec-total-preview');
+      if (prev) {
+        const totalG = ui.recipeIngredients.reduce((s, it) => s + Number(it.grams || 0), 0);
+        const sum = ui.recipeIngredients.reduce((acc, it) => {
+          const n = calcNutrition(it.food, it.grams);
+          acc.kcal += n.kcal; acc.p += n.protein; acc.f += n.fat; acc.c += n.carbs;
+          return acc;
+        }, { kcal: 0, p: 0, f: 0, c: 0 });
+        const p100 = totalG > 0 ? {
+          kcal: Math.round(sum.kcal / totalG * 100),
+          p: Math.round(sum.p / totalG * 1000) / 10,
+          f: Math.round(sum.f / totalG * 1000) / 10,
+          c: Math.round(sum.c / totalG * 1000) / 10
+        } : { kcal: 0, p: 0, f: 0, c: 0 };
+        prev.innerHTML = `<div>${store.state.lang === 'uk' ? 'Разом' : 'Total'}: <strong>${totalG} г</strong> → <strong>${p100.kcal} ${tr('kcal')}</strong> / 100 г (${tr('prot')} ${p100.p} · ${tr('fat')} ${p100.f} · ${tr('carb')} ${p100.c})</div>`;
+      }
+    }
+  }
+});
+
+document.addEventListener('change', (ev) => {
+  const id = ev.target.id;
+  const act = ev.target.dataset.action;
+  if (id === 'qa-temp-med') { ui.tempMedTaken = ev.target.checked; renderModal(); }
+  else if (id === 'qa-bp-med') { ui.bpMedTaken = ev.target.checked; }
+  else if (id === 'qa-water-log-kcal') { ui.waterLogKcal = ev.target.checked; }
+  else if (id === 'share-expiry') { ui.shareExpiry = ev.target.value; }
+  else if (id === 'share-hide-notes') { ui.shareHideNotes = ev.target.checked; }
+  else if (act === 'set-metric-a') { ui.metricA = ev.target.value; render(); }
+  else if (act === 'set-metric-b') { ui.metricB = ev.target.value; render(); }
+  else if (id === 'import-json-input') {
+    const file = ev.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (!parsed || !Array.isArray(parsed.entries)) throw new Error('Invalid');
+        saveSnapshot('Before JSON import');
+        store.state = Object.assign(defaultState(), parsed, { schemaVersion: SCHEMA_VERSION });
+        persistState(); render(); showToast(tr('toastRestored'));
+      } catch (e) {
+        showToast(store.state.lang === 'uk' ? 'Помилка формату JSON' : 'Invalid JSON file');
+      }
+    };
+    reader.readAsText(file);
+  }
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && ui.modal) { ui.modal = null; ui.editingId = null; renderModal(); }
+  else if (ev.key === 'Escape' && ui.tab === 'widget') { ui.editingId = null; ui.widgetCat = null; ui.tab = 'dashboard'; render(); }
+  else if (ev.key === 'Enter' && ev.target.id === 'qa-barcode-input') { ev.preventDefault(); lookupBarcodeOFF(ui.foodBarcode, renderModal, showToast); }
+  else if (ev.key === 'Enter' && ev.target.id === 'qa-food-search') { ev.preventDefault(); searchOpenFoodFacts(ui.foodQuery, renderModal, showToast); }
+});
+
+  initDashInteractions(render);
+
+  // Re-render dashboard when crossing mobile (2-col) <-> tablet (3-col) breakpoint
+  let lastCols = getDashCols();
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      const nextCols = getDashCols();
+      if (nextCols !== lastCols) {
+        lastCols = nextCols;
+        if (ui.tab === 'dashboard') render();
+      }
+    }, 120);
+  });
+
+  render();
+}
