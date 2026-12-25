@@ -6,11 +6,13 @@ A local-first, offline-ready **Progressive Web App (PWA)** for daily health trac
 
 ## Завантажити / Download
 
+- **Android APK (1-click install):** [`Artorias-v1.2.apk` (Release v1.2.0)](https://github.com/m-bobr/artorias/releases/download/v1.2.0/Artorias-v1.2.apk)
+- **Live PWA (веб-версія):** https://m-bobr.github.io/artorias/
 - **Готовий архів (ready-to-use ZIP):** [`dist/artorias-v1.2.zip`](./dist/artorias-v1.2.zip)
 - Або клонуйте репозиторій:
   ```bash
-  git clone <REPO_URL>
-  cd artorias-v1.2
+  git clone https://github.com/m-bobr/artorias.git
+  cd artorias
   python3 -m http.server 8080
   ```
   Відкрийте `http://localhost:8080/` у браузері.
@@ -79,7 +81,13 @@ artorias-v1.2/
 
 ## Встановлення на Android / iOS
 
-1. Відкрийте опублікований HTTPS-адрес додатку (наприклад, GitHub Pages або Netlify).
+### Android (APK — рекомендовано)
+1. Завантажте [`Artorias-v1.2.apk`](https://github.com/m-bobr/artorias/releases/download/v1.2.0/Artorias-v1.2.apk) на телефон.
+2. Відкрийте завантажений файл і за потреби дозвольте **Встановлення з невідомих джерел** для браузера або файлового менеджера.
+3. Натисніть **Встановити** → **Відкрити** (додаток працює повністю офлайн).
+
+### PWA (Android / iOS)
+1. Відкрийте live-версію: https://m-bobr.github.io/artorias/
 2. **Android (Chrome)**: меню `⋮` → **Додати на головний екран** / **Встановити додаток**.
 3. **iOS (Safari)**: **Поділитися** → **На Початковий екран**.
 
