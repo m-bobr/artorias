@@ -162,6 +162,9 @@ export const STOOL_TAGS = [
   { id: 'blood',     uk: 'Домішки крові',     en: 'Blood traces' }
 ];
 
+export const WEIGHT_MIN_KG = 1;
+export const WEIGHT_MAX_KG = 635;
+
 export const WEIGHT_CONTEXTS = [
   { id: 'fasting',     uk: 'Натще (вранці)',   en: 'Fasting (morning)' },
   { id: 'afterMeal',   uk: 'Після їжі',        en: 'After meal' },

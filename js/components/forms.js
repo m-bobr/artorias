@@ -3,6 +3,7 @@ import {
   CAT_MAP, DRINK_TYPES, DIURESIS_COLORS, DIURESIS_TAGS, MEAL_SLOTS,
   TEMP_METHODS, TEMP_SYMPTOMS, BP_CONTEXTS, SPO2_CONTEXTS,
   BRISTOL_TYPES, STOOL_AMOUNTS, STOOL_TAGS, WEIGHT_CONTEXTS,
+  WEIGHT_MIN_KG, WEIGHT_MAX_KG,
   MOOD_TRIGGERS, ANTIPYRETICS
 } from '../core/constants.js';
 import { ICO } from '../core/icons.js';
@@ -474,7 +475,7 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
   } else if (cat === 'weight') {
     const uk = store.state.lang === 'uk';
     const prevW = getPrevWeightEntry(ui.selectedDate, ui.qaTime, ui.editingId);
-    const curW = Math.round(clampNum(ui.weightKg, 20, 350, 70) * 10) / 10;
+    const curW = Math.round(clampNum(ui.weightKg, WEIGHT_MIN_KG, WEIGHT_MAX_KG, 70) * 10) / 10;
     const dW = prevW ? Math.round((curW - Number(prevW.weightKg)) * 10) / 10 : null;
     const dCol = dW === null ? 'var(--muted-foreground)' : (dW <= 0 ? '#14b8a6' : '#f59e0b');
     bodyHtml = `
@@ -485,7 +486,7 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
           <label class="text-center flex-1 min-w-0">
             <div class="text-[var(--muted-foreground)]">${tr('weightLabel')}</div>
             <div class="inline-flex items-baseline justify-center gap-0.5 mt-0.5">
-              <input id="qa-weight-kg" type="number" step="0.1" min="20" max="350" value="${curW.toFixed(1)}" class="w-20 text-center text-2xl font-bold bg-transparent tabular-nums focus:outline-none" />
+              <input id="qa-weight-kg" type="number" step="0.1" min="${WEIGHT_MIN_KG}" max="${WEIGHT_MAX_KG}" value="${curW.toFixed(1)}" class="w-24 text-center text-2xl font-bold bg-transparent tabular-nums focus:outline-none" />
               <span class="text-xs font-bold text-[var(--muted-foreground)]">${tr('kgUnit')}</span>
             </div>
           </label>

@@ -1,4 +1,5 @@
 // Profile, daily goals, settings (theme/language/widget toggles), sharing & backup
+import { WEIGHT_MIN_KG, WEIGHT_MAX_KG } from '../core/constants.js';
 import { ICO } from '../core/icons.js';
 import { tr } from '../core/i18n.js';
 import { esc } from '../core/clinical.js';
@@ -25,7 +26,7 @@ export function renderProfileTab() {
           </label>
           <label class="space-y-1">
             <span class="text-[var(--muted-foreground)] font-medium">${tr('weightKg')}</span>
-            <input id="prof-weight" type="number" min="20" max="300" step="0.5" value="${Number(p.weightKg) || 70}" class="w-full min-h-[42px] px-3.5 py-2 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-sm tabular-nums" />
+            <input id="prof-weight" type="number" min="${WEIGHT_MIN_KG}" max="${WEIGHT_MAX_KG}" step="0.1" value="${Number(p.weightKg) || 70}" class="w-full min-h-[42px] px-3.5 py-2 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-sm tabular-nums" />
           </label>
           <label class="space-y-1">
             <span class="text-[var(--muted-foreground)] font-medium">${tr('dailyKcalGoal')}</span>

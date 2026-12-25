@@ -1,7 +1,8 @@
 // Master controller: rendering, modal orchestration, CSV/JSON export & event delegation
 import {
   SCHEMA_VERSION, DRINK_TYPES, DIURESIS_COLORS, BP_CONTEXTS,
-  SPO2_CONTEXTS, STOOL_AMOUNTS, WEIGHT_CONTEXTS
+  SPO2_CONTEXTS, STOOL_AMOUNTS, WEIGHT_CONTEXTS,
+  WEIGHT_MIN_KG, WEIGHT_MAX_KG
 } from '../core/constants.js';
 import { tr } from '../core/i18n.js';
 import {
@@ -327,7 +328,7 @@ function saveQuickAdd() {
       stoolTags: [...ui.stoolTags]
     });
   } else if (ui.qaCat === 'weight') {
-    const weightKg = Math.round(clampNum(document.getElementById('qa-weight-kg')?.value ?? ui.weightKg, 20, 350, 70) * 10) / 10;
+    const weightKg = Math.round(clampNum(document.getElementById('qa-weight-kg')?.value ?? ui.weightKg, WEIGHT_MIN_KG, WEIGHT_MAX_KG, 70) * 10) / 10;
     Object.assign(base, {
       weightKg,
       weightContext: [...ui.weightContext]
@@ -593,7 +594,7 @@ document.addEventListener('click', (ev) => {
     renderModal();
   }
   else if (act === 'qa-weight-step') {
-    ui.weightKg = Math.round(Math.max(20, Math.min(350, Number(ui.weightKg || 70) + Number(btn.dataset.delta))) * 10) / 10;
+    ui.weightKg = Math.round(Math.max(WEIGHT_MIN_KG, Math.min(WEIGHT_MAX_KG, Number(ui.weightKg || 70) + Number(btn.dataset.delta))) * 10) / 10;
     renderModal();
   }
   else if (act === 'qa-weight-ctx') {
@@ -690,14 +691,14 @@ document.addEventListener('click', (ev) => {
   else if (act === 'export-csv') { exportCSV(); }
   // Profile & Sharing
   else if (act === 'auto-water') {
-    const w = Number(document.getElementById('prof-weight')?.value) || store.state.profile.weightKg || 70;
+    const w = clampNum(document.getElementById('prof-weight')?.value, WEIGHT_MIN_KG, WEIGHT_MAX_KG, store.state.profile.weightKg || 70);
     const goal = Math.round((w * 30) / 50) * 50;
     const el = document.getElementById('prof-water');
     if (el) el.value = goal;
   }
   else if (act === 'save-profile') {
     store.state.profile.name = document.getElementById('prof-name')?.value?.trim() || store.state.profile.name;
-    store.state.profile.weightKg = Number(document.getElementById('prof-weight')?.value) || store.state.profile.weightKg;
+    store.state.profile.weightKg = Math.round(clampNum(document.getElementById('prof-weight')?.value, WEIGHT_MIN_KG, WEIGHT_MAX_KG, store.state.profile.weightKg) * 10) / 10;
     store.state.profile.kcalGoal = Number(document.getElementById('prof-kcal')?.value) || store.state.profile.kcalGoal;
     store.state.profile.waterGoal = Number(document.getElementById('prof-water')?.value) || store.state.profile.waterGoal;
     persistState(); render(); showToast(tr('toastSaved'));
@@ -819,7 +820,7 @@ document.addEventListener('input', (ev) => {
   } else if (id === 'qa-spo2-pulse') {
     ui.spo2Pulse = Number(ev.target.value) || 68;
   } else if (id === 'qa-weight-kg') {
-    ui.weightKg = Math.round(clampNum(ev.target.value, 20, 350, 70) * 10) / 10;
+    ui.weightKg = Math.round(clampNum(ev.target.value, WEIGHT_MIN_KG, WEIGHT_MAX_KG, 70) * 10) / 10;
     const box = document.getElementById('qa-weight-delta');
     if (box) {
       const uk = store.state.lang === 'uk';

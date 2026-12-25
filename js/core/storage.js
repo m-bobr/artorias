@@ -4,7 +4,8 @@ import {
   LEGACY_STORAGE_KEY, LEGACY_SNAPSHOTS_KEYS, LEGACY_THEME_KEY,
   SCHEMA_VERSION, CATEGORIES, VERSIONS,
   VALID_CAT_IDS, VALID_VER_IDS, DATE_RE, TIME_RE,
-  DRINK_TYPES, DIURESIS_COLORS, MEAL_SLOTS, TEMP_METHODS
+  DRINK_TYPES, DIURESIS_COLORS, MEAL_SLOTS, TEMP_METHODS,
+  WEIGHT_MIN_KG, WEIGHT_MAX_KG
 } from './constants.js';
 import { todayStr, addDays, uid, safeStr, clampNum } from './clinical.js';
 
@@ -263,7 +264,7 @@ export function sanitizeEntry(raw) {
       ? raw.stoolTags.map(t => safeStr(t, 40)).filter(Boolean).slice(0, 10)
       : [];
   } else if (cat === 'weight') {
-    base.weightKg = Math.round(clampNum(raw.weightKg, 20, 350, 70) * 10) / 10;
+    base.weightKg = Math.round(clampNum(raw.weightKg, WEIGHT_MIN_KG, WEIGHT_MAX_KG, 70) * 10) / 10;
     base.weightContext = Array.isArray(raw.weightContext)
       ? raw.weightContext.map(c => safeStr(c, 40)).filter(Boolean).slice(0, 10)
       : [];
@@ -336,7 +337,7 @@ export function sanitizeStatePayload(parsed, strict = false) {
 
   const cleanProfile = {
     name: safeStr(p.name, 80) || def.profile.name,
-    weightKg: clampNum(p.weightKg, 20, 300, def.profile.weightKg),
+    weightKg: Math.round(clampNum(p.weightKg, WEIGHT_MIN_KG, WEIGHT_MAX_KG, def.profile.weightKg) * 10) / 10,
     kcalGoal: Math.round(clampNum(p.kcalGoal, 500, 10000, def.profile.kcalGoal)),
     waterGoal: Math.round(clampNum(p.waterGoal, 500, 10000, def.profile.waterGoal)),
     vessels: Array.isArray(p.vessels) && p.vessels.length
