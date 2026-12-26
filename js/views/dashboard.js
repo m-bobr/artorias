@@ -3,13 +3,13 @@ import { DASH_DEFAULT, DIURESIS_COLORS, BRISTOL_TYPES, STOOL_AMOUNTS } from '../
 import { ICO } from '../core/icons.js';
 import { tr } from '../core/i18n.js';
 import {
-  esc, formatElapsedSince, classifyBP, classifyTemp, classifySpo2, classifyBristol, moodFromCoords
+  esc, formatElapsedSince, classifyBP, classifyTemp, getTempWidgetStyle, classifySpo2, classifyBristol, moodFromCoords, getDayMoodBackground
 } from '../core/clinical.js';
 import {
   store, ui, versionRank, getActiveCategories,
   loadDashLayout, saveDashLayout, computeDashRows, getDashCols
 } from '../core/state.js';
-import { getDayStats, getPrevWeightEntry } from '../core/analytics.js';
+import { getDayStats, getPrevWeightEntry, getStreakStats } from '../core/analytics.js';
 import { renderSickModeBanner } from '../components/header.js';
 import { renderDashTogglePills } from '../components/forms.js';
 import { showToast } from '../components/modals.js';
@@ -47,14 +47,17 @@ export function renderDashboardTab() {
   const stoolCls = lastStool ? classifyBristol(lastStool.bristol) : null;
   const stoolAmt = lastStool ? STOOL_AMOUNTS.find(a => a.id === lastStool.stoolAmount) : null;
   const tempCls = lastTemp ? classifyTemp(lastTemp.tempC) : null;
+  const tempTheme = getTempWidgetStyle(lastTemp ? lastTemp.tempC : null);
   const moodE = lastMood ? (lastMood.moodEnergy ?? 5) : 5;
   const moodP = lastMood ? (lastMood.moodPleasant ?? 5) : 5;
   const moodLabel = lastMood ? (lastMood.moodLabel || moodFromCoords(moodE, moodP, store.state.lang)) : null;
+  const moodBg = getDayMoodBackground(st.byCat.mood);
 
   const missingCats = activeCats.filter(c => (st.byCat[c.id] || []).length === 0);
   const balSign = st.fluidBalance !== null ? (st.fluidBalance > 0 ? '+' : '') : '';
 
   const uk = store.state.lang === 'uk';
+  const streak = getStreakStats();
   const edit = !!ui.dashEdit && !ui.guestShare;
   const layout = loadDashLayout();
   const has = (id) => !ui.guestShare || ui.guestShare.categories.includes(id);
@@ -109,7 +112,7 @@ export function renderDashboardTab() {
     },
     mood: {
       show: has('mood'),
-      cls: 'text-white', style: 'background:var(--ed-lavender)',
+      cls: 'text-white', style: `background:${moodBg}`,
       html: (corner, sz) => `
         <div class="flex items-start justify-between gap-1.5 min-w-0">
           <h2 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">${tr('cat_mood')}</h2>${corner}
@@ -121,7 +124,7 @@ export function renderDashboardTab() {
     },
     temp: {
       show: has('temp'),
-      cls: 'bg-[var(--card)]', style: '',
+      cls: tempTheme.cls, style: tempTheme.style,
       html: (corner, sz) => `
         <div class="flex items-start justify-between gap-1.5 min-w-0">
           <h2 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">${tr('cat_temp')}</h2>${corner}
@@ -129,7 +132,7 @@ export function renderDashboardTab() {
         <div class="min-w-0">
           ${lastTemp ? `
             <div class="${sz === '1x1' ? 'dash-kpi-sm' : 'dash-kpi-lg'} font-extrabold tracking-tight tabular-nums">${lastTemp.tempC.toFixed(1)}°C</div>
-            <div class="text-[11px] sm:text-xs font-semibold mt-0.5 text-[var(--muted-foreground)] truncate">${lastMed && lastMedElapsed ? `💊 ${lastMedElapsed}` : lastTemp.time}</div>
+            <div class="text-[11px] sm:text-xs font-semibold mt-0.5 ${tempTheme.subCls} truncate">${tr('tempStates')[tempCls.key]} · ${lastMed && lastMedElapsed ? `💊 ${lastMedElapsed}` : lastTemp.time}</div>
           ` : `<div class="text-[11px] sm:text-xs text-[var(--muted-foreground)]">${tr('dashNoVitals')}</div>`}
         </div>`
     },
@@ -237,9 +240,10 @@ export function renderDashboardTab() {
           <button data-action="dash-reset" class="ml-auto px-3.5 py-1.5 rounded-full bg-[var(--card)] text-xs font-semibold shrink-0 cursor-pointer">${uk ? 'Скинути' : 'Reset'}</button>
           <button data-action="dash-done" class="px-4 py-1.5 rounded-full text-xs font-bold shrink-0 cursor-pointer" style="background:var(--ed-matcha);color:#1c1c1e">${uk ? 'Готово' : 'Done'}</button>
         ` : `
-          <button data-action="set-tab" data-tab="day" class="inline-flex items-center gap-2 pl-3.5 pr-1.5 py-1.5 rounded-full bg-[var(--card)] text-xs font-semibold shrink-0 cursor-pointer transition hover:opacity-85">
-            <span>${tr('navDay')}</span>
-            <span class="w-6 h-6 rounded-full bg-[var(--background)] inline-flex items-center justify-center text-[11px] font-extrabold tabular-nums">${st.list.length}</span>
+          <button data-action="open-achievements" aria-label="${tr('streakTitle')}: ${streak.current}" class="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-full bg-[var(--card)] text-xs font-semibold shrink-0 cursor-pointer transition hover:opacity-85">
+            <span class="inline-flex items-center shrink-0" style="color:${streak.current > 0 ? '#f97316' : 'var(--muted-foreground)'}">${ICO.flame}</span>
+            <span>${tr('streakTitle')}</span>
+            <span class="min-w-6 h-6 px-1.5 rounded-full inline-flex items-center justify-center text-[11px] font-extrabold tabular-nums" style="${streak.current > 0 && streak.loggedToday ? 'background:rgba(249,115,22,0.18);color:#ea580c' : 'background:var(--background);color:var(--foreground)'}">${streak.current}</span>
           </button>
           ${!ui.guestShare ? `<button data-action="dash-edit" class="ml-auto inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--card)] text-xs font-semibold shrink-0 cursor-pointer transition hover:opacity-85">✎ <span>${uk ? 'Віджети' : 'Widgets'}</span></button>` : ''}
         `}

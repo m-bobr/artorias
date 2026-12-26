@@ -28,6 +28,7 @@ import { renderDayTab } from '../views/day.js';
 import { renderCalendarControls, renderMonthGrid, renderWeekView, renderYearView } from '../views/calendar.js';
 import { renderAnalyticsTab } from '../views/analytics.js';
 import { renderProfileTab } from '../views/profile.js';
+import { renderAchievementsTab } from '../views/achievements.js';
 
 let _initialized = false;
 
@@ -65,6 +66,8 @@ export function initApp() {
     mainHtml = renderAnalyticsTab();
   } else if (ui.tab === 'profile') {
     mainHtml = renderProfileTab();
+  } else if (ui.tab === 'achievements') {
+    mainHtml = renderAchievementsTab();
   }
 
   const isLocked = ui.tab === 'dashboard' || ui.tab === 'widget';
@@ -502,6 +505,8 @@ document.addEventListener('click', (ev) => {
   }
   else if (act === 'open-widget-screen') { openWidgetScreen(btn.dataset.cat); }
   else if (act === 'close-widget-screen') { ui.editingId = null; ui.widgetCat = null; ui.tab = 'dashboard'; render(); }
+  else if (act === 'open-achievements') { ui.tab = 'achievements'; render(); }
+  else if (act === 'close-achievements') { ui.tab = 'dashboard'; render(); }
   else if (act === 'cancel-widget-edit') { openWidgetScreen(ui.widgetCat || ui.qaCat); }
   else if (act === 'edit-entry') {
     const entry = store.state.entries.find(e => e.id === btn.dataset.id);
@@ -906,6 +911,7 @@ document.addEventListener('change', (ev) => {
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape' && ui.modal) { ui.modal = null; ui.editingId = null; renderModal(); }
   else if (ev.key === 'Escape' && ui.tab === 'widget') { ui.editingId = null; ui.widgetCat = null; ui.tab = 'dashboard'; render(); }
+  else if (ev.key === 'Escape' && ui.tab === 'achievements') { ui.tab = 'dashboard'; render(); }
   else if (ev.key === 'Enter' && ev.target.id === 'qa-barcode-input') { ev.preventDefault(); lookupBarcodeOFF(ui.foodBarcode, renderModal, showToast); }
   else if (ev.key === 'Enter' && ev.target.id === 'qa-food-search') { ev.preventDefault(); searchOpenFoodFacts(ui.foodQuery, renderModal, showToast); }
 });

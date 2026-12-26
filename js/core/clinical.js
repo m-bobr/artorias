@@ -46,6 +46,17 @@ export function classifyTemp(c) {
   return { key: 'normal', color: '#10b981', alert: false };
 }
 
+export function getTempWidgetStyle(tempC) {
+  if (tempC === null || tempC === undefined || isNaN(Number(tempC))) {
+    return { key: null, cls: 'bg-[var(--card)]', style: '', subCls: 'text-[var(--muted-foreground)]' };
+  }
+  const { key } = classifyTemp(Number(tempC));
+  if (key === 'highFever') return { key, cls: 'text-white', style: 'background:#dc2626', subCls: 'text-white/85' };
+  if (key === 'fever') return { key, cls: 'text-white', style: 'background:#ea580c', subCls: 'text-white/85' };
+  if (key === 'lowFever') return { key, cls: '', style: 'background:#facc15;color:#1c1c1e', subCls: 'opacity-75' };
+  return { key, cls: 'text-white', style: 'background:#16a34a', subCls: 'text-white/85' };
+}
+
 export function classifySpo2(val) {
   const v = Number(val);
   if (v < 90) return { key: 'critical', color: '#dc2626', alert: true };
@@ -78,6 +89,29 @@ export function moodFromCoords(energy, pleasant, lang) {
   }
   if (energy <= 3) return lang === 'uk' ? 'Виснажений' : 'Exhausted';
   return lang === 'uk' ? 'Сумний / Втомлений' : 'Low / Tired';
+}
+
+export function moodColorFromCoords(energy, pleasant) {
+  const e = Number(energy ?? 5);
+  const p = Number(pleasant ?? 5);
+  const hiE = e >= 5.5;
+  const hiP = p >= 5.5;
+  if (hiE && hiP) return (e >= 8 && p >= 8) ? '#059669' : '#16a34a';
+  if (!hiE && hiP) return p >= 8 ? '#0284c7' : '#0ea5e9';
+  if (hiE && !hiP) return e >= 8 ? '#dc2626' : '#ef4444';
+  return e <= 3 ? '#be185d' : '#db2777';
+}
+
+export function getDayMoodBackground(moodEntries) {
+  if (!Array.isArray(moodEntries) || moodEntries.length === 0) {
+    return 'var(--ed-lavender)';
+  }
+  const first = moodEntries[0];
+  const last = moodEntries[moodEntries.length - 1];
+  const c1 = moodColorFromCoords(first.moodEnergy ?? 5, first.moodPleasant ?? 5);
+  const c2 = moodColorFromCoords(last.moodEnergy ?? 5, last.moodPleasant ?? 5);
+  if (moodEntries.length === 1 || c1 === c2) return c2;
+  return `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)`;
 }
 
 export function calcNutrition(food, grams) {

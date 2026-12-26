@@ -197,13 +197,18 @@ class MainActivity : AppCompatActivity() {
                         widgetBtn.click();
                         return 'widget';
                       }
+                      var achBtn = document.querySelector('#achievements-screen-root [data-action="close-achievements"]');
+                      if (achBtn && achBtn.getClientRects().length > 0) {
+                        achBtn.click();
+                        return 'achievements';
+                      }
                       return 'none';
                     })();
                 """.trimIndent()
 
                 webView.evaluateJavascript(script) { result ->
                     val handled = result?.trim('"')
-                    if (handled == "modal" || handled == "widget") {
+                    if (handled == "modal" || handled == "widget" || handled == "achievements") {
                         return@evaluateJavascript
                     }
                     if (webView.canGoBack()) {

@@ -115,7 +115,7 @@ export function renderHeader() {
       <div class="fixed bottom-0 inset-x-0 z-40 pointer-events-none flex justify-center ed-dock-wrap px-4">
         <nav class="ed-dock pointer-events-auto rounded-full p-1.5 flex items-center gap-1" aria-label="Primary navigation">
           ${tabs.map(t => {
-            const active = ui.tab === t.id || (t.id === 'dashboard' && ui.tab === 'widget');
+            const active = ui.tab === t.id || (t.id === 'dashboard' && (ui.tab === 'widget' || ui.tab === 'achievements'));
             return `
               <button data-action="set-tab" data-tab="${t.id}" title="${t.label}" aria-label="${t.label}" ${active ? 'aria-current="page"' : ''}
                 class="relative h-11 ${active ? 'px-4 bg-white text-[#1c1c1e]' : 'w-11 text-white/80 hover:text-white hover:bg-white/10'} rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer transition-all">

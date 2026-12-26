@@ -9,7 +9,7 @@ import {
 import { ICO } from '../core/icons.js';
 import { tr } from '../core/i18n.js';
 import {
-  esc, addDays, clampNum, calcNutrition, moodFromCoords,
+  esc, addDays, clampNum, calcNutrition, moodFromCoords, moodColorFromCoords,
   classifyBP, classifyTemp, classifySpo2, classifyBristol
 } from '../core/clinical.js';
 import { store, ui, versionRank, getActiveCategories } from '../core/state.js';
@@ -515,6 +515,7 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
     `;
   } else if (cat === 'mood') {
     const mLabel = moodFromCoords(ui.moodEnergy, ui.moodPleasant, store.state.lang);
+    const mColor = moodColorFromCoords(ui.moodEnergy, ui.moodPleasant);
     const px = ((ui.moodPleasant - 1) / 9) * 100;
     const py = (1 - (ui.moodEnergy - 1) / 9) * 100;
     bodyHtml = `
@@ -523,7 +524,7 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
           <div class="${isWidgetPage ? 'flex-1 min-h-0 flex flex-col' : ''}">
             <div class="flex items-center justify-between mb-1.5 shrink-0">
               <span class="text-[var(--muted-foreground)]">${tr('moodMatrixHint')}</span>
-              <span class="px-2 py-0.5 rounded-full font-semibold" style="background:rgba(236,72,153,0.16);color:#ec4899">${esc(mLabel)}</span>
+              <span class="px-2 py-0.5 rounded-full font-semibold" style="background:${mColor}24;color:${mColor}">${esc(mLabel)}</span>
             </div>
             <div id="mood-2d-grid" class="relative w-full ${isWidgetPage ? 'flex-1 min-h-[110px] max-h-[260px]' : 'h-44'} rounded-2xl border border-[var(--border)] overflow-hidden cursor-crosshair select-none"
               style="background:radial-gradient(circle at 85% 15%, rgba(16,185,129,0.22), transparent 55%), radial-gradient(circle at 85% 85%, rgba(14,165,233,0.20), transparent 55%), radial-gradient(circle at 15% 15%, rgba(239,68,68,0.22), transparent 55%), radial-gradient(circle at 15% 85%, rgba(236,72,153,0.18), transparent 55%), var(--background)">
@@ -533,7 +534,7 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
               <span class="absolute bottom-1.5 left-1/2 -translate-x-1/2 text-xs text-[var(--muted-foreground)] pointer-events-none">${tr('moodLowE')}</span>
               <span class="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-[var(--muted-foreground)] pointer-events-none">${tr('moodUnpl')}</span>
               <span class="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-[var(--muted-foreground)] pointer-events-none">${tr('moodPl')}</span>
-              <div class="absolute w-5 h-5 -ml-2.5 -mt-2.5 rounded-full border-2 border-white shadow-md pointer-events-none transition-all duration-75" style="left:${px}%;top:${py}%;background:#ec4899"></div>
+              <div class="absolute w-5 h-5 -ml-2.5 -mt-2.5 rounded-full border-2 border-white shadow-md pointer-events-none transition-all duration-75" style="left:${px}%;top:${py}%;background:${mColor}"></div>
             </div>
           </div>
         ` : `

@@ -300,3 +300,34 @@ export function computeInsights(days) {
 
   return insights;
 }
+
+export function getStreakStats() {
+  const td = todayStr();
+  const dateSet = new Set();
+  for (const e of getVisibleEntries()) {
+    if (e && typeof e.date === 'string' && e.date <= td) {
+      dateSet.add(e.date);
+    }
+  }
+
+  const loggedToday = dateSet.has(td);
+  let current = 0;
+  let cursor = loggedToday ? td : (dateSet.has(addDays(td, -1)) ? addDays(td, -1) : null);
+  while (cursor && dateSet.has(cursor)) {
+    current++;
+    cursor = addDays(cursor, -1);
+  }
+
+  const sorted = [...dateSet].sort();
+  let best = 0;
+  let run = 0;
+  let prev = null;
+  for (const ds of sorted) {
+    if (prev && addDays(prev, 1) === ds) run++;
+    else run = 1;
+    if (run > best) best = run;
+    prev = ds;
+  }
+
+  return { current, best, totalDays: dateSet.size, loggedToday };
+}

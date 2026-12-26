@@ -1,5 +1,5 @@
 /* Artorias PWA Service Worker — Offline-First App Shell */
-const CACHE_NAME = 'artorias-pwa-v1.3.5-weight-range';
+const CACHE_NAME = 'artorias-pwa-v1.3.8-temp-colors';
 const APP_SHELL = [
   './',
   './index.html',
@@ -29,6 +29,7 @@ const APP_SHELL = [
   './js/views/calendar.js',
   './js/views/analytics.js',
   './js/views/profile.js',
+  './js/views/achievements.js',
   './js/actions/controller.js',
   './icons/icon.svg',
   './icons/icon-192.png',
