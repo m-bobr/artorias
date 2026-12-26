@@ -1,5 +1,5 @@
 /* Artorias PWA Service Worker — Offline-First App Shell */
-const CACHE_NAME = 'artorias-pwa-v1.3.9-diuresis-bar';
+const CACHE_NAME = 'artorias-pwa-v1.3.20-metric-labels';
 const APP_SHELL = [
   './',
   './index.html',
@@ -41,7 +41,13 @@ const APP_SHELL = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then((cache) => Promise.all(
+        APP_SHELL.map((url) =>
+          fetch(new Request(url, { cache: 'reload' }))
+            .then((res) => (res && res.ok ? cache.put(url, res) : null))
+            .catch(() => null)
+        )
+      ))
       .then(() => self.skipWaiting())
   );
 });
@@ -73,26 +79,41 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests: serve cached app shell immediately, fall back to network
+  // Navigation requests: network-first, fall back to cached app shell when offline
   if (request.mode === 'navigate') {
     event.respondWith(
-      caches.match('./index.html').then((cached) => {
-        const net = fetch(request)
-          .then((res) => {
-            if (res && res.ok) {
-              const copy = res.clone();
-              caches.open(CACHE_NAME).then((c) => c.put('./index.html', copy));
-            }
-            return res;
-          })
-          .catch(() => cached);
-        return cached || net;
-      })
+      fetch(new Request(request, { cache: 'no-cache' }))
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put('./index.html', copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match('./index.html'))
     );
     return;
   }
 
-  // Static app assets: cache-first, populate on miss
+  // Code & manifest assets: network-first so updates appear immediately while staying offline-safe
+  const isCodeAsset = /\.(html|js|mjs|css|webmanifest)$/i.test(url.pathname) &&
+    !url.pathname.includes('/vendor/');
+  if (isCodeAsset) {
+    event.respondWith(
+      fetch(new Request(request, { cache: 'no-cache' }))
+        .then((res) => {
+          if (res && res.ok && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(request, { ignoreSearch: true }))
+    );
+    return;
+  }
+
+  // Binary/static assets (icons, vendor libs): cache-first, populate on miss
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;

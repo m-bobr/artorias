@@ -2,7 +2,7 @@
 import { CAT_MAP } from '../core/constants.js';
 import { ICO } from '../core/icons.js';
 import { tr } from '../core/i18n.js';
-import { esc, parseDate, addDays, todayStr, getWeekStart } from '../core/clinical.js';
+import { esc, parseDate, addDays, todayStr, getWeekStart, moodFromCoords } from '../core/clinical.js';
 import { store, ui, versionRank, getActiveCategories } from '../core/state.js';
 import { getDayStats, countOverlayMatches } from '../core/analytics.js';
 import { renderDotsHtml } from '../components/header.js';
@@ -91,6 +91,134 @@ export function renderCalendarControls() {
   `;
 }
 
+function formatEntriesCount(n, lang) {
+  if (lang !== 'uk') return `${n} ${n === 1 ? 'entry' : 'entries'}`;
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${n} запис`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n} записи`;
+  return `${n} записів`;
+}
+
+export function renderDaySummaryCard({
+  dateStr,
+  st,
+  heading,
+  subtitlePrefix,
+  id = '',
+  isSelected = false,
+  isToday = false,
+  isOverlayMatch = false,
+  showDots = false,
+  interactive = true,
+  headerRightHtml = null,
+  extraPills = [],
+  uk = store.state.lang === 'uk'
+}) {
+  const idAttr = id ? `id="${id}"` : '';
+  const countLabel = formatEntriesCount(st.list.length, store.state.lang);
+  const hasAlert = Object.values(st.dots).some(x => x && x.alert);
+  const ringCls = isSelected
+    ? 'ring-2 ring-[var(--ed-lavender)]'
+    : (isToday ? 'ring-1 ring-[var(--ed-charcoal)]/35' : '');
+
+  const fadeCls = id === 'month-day-preview' ? 'animate-fade' : '';
+
+  if (st.list.length === 0) {
+    const emptyInteractiveAttrs = interactive
+      ? `data-action="select-date" data-date="${dateStr}" role="button" tabindex="0"`
+      : '';
+    const emptyInteractiveCls = interactive ? 'ed-card-interactive cursor-pointer' : '';
+    return `
+      <div ${idAttr} ${emptyInteractiveAttrs} class="ed-card ${emptyInteractiveCls} bg-[var(--card)] border border-dashed border-[var(--border)] p-5 space-y-3.5 flex flex-col justify-between ${fadeCls} ${ringCls}">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-[var(--muted-foreground)]">${subtitlePrefix} · ${countLabel}</div>
+            <h3 class="text-lg font-extrabold tracking-tight mt-0.5">${heading}</h3>
+          </div>
+          ${headerRightHtml !== null ? headerRightHtml : `<span class="w-10 h-10 rounded-full bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] inline-flex items-center justify-center shrink-0">${ICO.cal}</span>`}
+        </div>
+        <div class="space-y-1">
+          <div class="text-sm font-bold">${tr('noEntriesDay')}</div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${uk ? 'Оберіть інший день або додайте перший запис.' : 'Select another day or add your first entry.'}</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 pt-0.5">
+          ${!ui.guestShare ? `<button data-action="open-quick-add" data-date="${dateStr}" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition hover:opacity-90" style="background:var(--ed-matcha);color:#1c1c1e">+ ${tr('addEntry')}</button>` : ''}
+          ${interactive ? `<button data-action="select-date" data-date="${dateStr}" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-xs font-semibold cursor-pointer transition hover:opacity-85">${tr('dashOpenDay')}</button>` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  const pills = [];
+  if (st.byCat.food.length > 0) {
+    pills.push(`🍽 ${st.kcal} ${tr('kcal')} · ${tr('prot')}${st.protein} ${tr('fat')}${st.fat} ${tr('carb')}${st.carbs}`);
+  }
+  if (st.byCat.water.length > 0) {
+    pills.push(`💧 ${st.waterEff} ${tr('ml')}${st.caffeine > 0 ? ` · ☕ ${st.caffeine}` : ''}`);
+  }
+  if (st.diuresisCount > 0) {
+    pills.push(`🟣 ${st.diuresisTotal} ${tr('ml')} (${st.diuresisCount}×)`);
+  }
+  if (st.byCat.temp.length > 0) {
+    const tempStr = st.minTemp !== st.maxTemp ? `${st.minTemp}–${st.maxTemp}°C` : `${st.avgTemp}°C`;
+    pills.push(`🌡 ${tempStr}`);
+  }
+  if (st.byCat.bp.length > 0) {
+    pills.push(`❤️ ${st.avgSys}/${st.avgDia}${st.avgPulse ? ` · ♥ ${st.avgPulse}` : ''}`);
+  }
+  if (st.byCat.spo2.length > 0) {
+    pills.push(`🫁 ${st.avgSpo2}%`);
+  }
+  if (st.stoolCount > 0) {
+    pills.push(`🟤 ${st.stoolCount}× · ${tr('stoolTypeShort')} ${st.lastBristol}`);
+  }
+  if (st.lastWeight !== null) {
+    pills.push(`⚖️ ${st.lastWeight.toFixed(1)} ${tr('kgUnit')}`);
+  }
+  if (st.byCat.mood.length > 0) {
+    const lastMood = st.byCat.mood[st.byCat.mood.length - 1];
+    const mLabel = esc(lastMood.moodLabel || moodFromCoords(lastMood.moodEnergy ?? 5, lastMood.moodPleasant ?? 5, store.state.lang));
+    pills.push(`😊 ${mLabel}${st.byCat.mood.length > 1 ? ` (${st.byCat.mood.length}×)` : ''}`);
+  }
+
+  if (Array.isArray(extraPills) && extraPills.length) {
+    pills.push(...extraPills);
+  }
+
+  const interactiveAttrs = interactive
+    ? `data-action="select-date" data-date="${dateStr}" role="button" tabindex="0"`
+    : '';
+  const interactiveCls = interactive ? 'ed-card-interactive cursor-pointer' : '';
+  const rightSlot = headerRightHtml !== null
+    ? headerRightHtml
+    : `<span class="relative w-10 h-10 rounded-full bg-white text-[#1c1c1e] inline-flex items-center justify-center shrink-0 shadow-xs">
+          ${ICO.arrowUR}
+          ${hasAlert ? `<span aria-hidden="true" class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#ef4444] text-white text-[10px] font-black leading-none inline-flex items-center justify-center shadow">!</span>` : ''}
+        </span>`;
+
+  return `
+    <div ${idAttr} ${interactiveAttrs}
+      class="ed-card ${interactiveCls} p-5 space-y-4 flex flex-col justify-between ${fadeCls} ${ringCls}" style="background:var(--ed-matcha);color:#1c1c1e">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-xs font-semibold opacity-75">${isOverlayMatch ? '★ ' : ''}${subtitlePrefix} · ${countLabel}</div>
+          <h3 class="text-lg font-extrabold tracking-tight mt-0.5">${heading}</h3>
+        </div>
+        ${rightSlot}
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        ${pills.map(p => `<span class="bg-white/60 text-[#1c1c1e] px-2.5 py-1 rounded-full text-xs font-bold tabular-nums">${p}</span>`).join('')}
+      </div>
+      ${(showDots || interactive) ? `
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 min-w-0">${showDots ? renderDotsHtml(st.dots, 'w-2.5 h-2.5') : ''}</div>
+        ${interactive ? `<span class="px-3.5 py-1.5 rounded-full border border-[#1c1c1e]/35 text-xs font-semibold shrink-0">${tr('dashOpenDay')}</span>` : ''}
+      </div>` : ''}
+    </div>
+  `;
+}
+
 export function renderMonthGrid() {
   const d = parseDate(ui.cursorDate);
   const y = d.getFullYear(), m = d.getMonth();
@@ -159,21 +287,15 @@ export function renderMonthGrid() {
         </div>
       </div>
 
-      <!-- Matcha Selected Day Preview Card (Matches Reference Screen 2) -->
-      <div data-action="open-day-tab" data-date="${ui.selectedDate}" role="button" tabindex="0"
-        class="ed-card ed-card-interactive p-5 space-y-4" style="background:var(--ed-matcha);color:#1c1c1e">
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <div class="text-xs font-semibold opacity-75">${store.state.lang === 'uk' ? 'Обраний день' : 'Selected day'} · ${selSt.list.length} ${store.state.lang === 'uk' ? 'записів' : 'entries'}</div>
-            <h3 class="text-lg font-extrabold tracking-tight mt-0.5">${selHeading}</h3>
-          </div>
-          <span class="w-10 h-10 rounded-full bg-white text-[#1c1c1e] inline-flex items-center justify-center shrink-0 shadow-xs">${ICO.arrowUR}</span>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
-          <span class="opacity-85 tabular-nums">${selSt.kcal} ${tr('kcal')} · ${tr('effectiveShort')} ${selSt.waterEff} ${tr('ml')} · ${selSt.diuresisTotal} ${tr('ml')}</span>
-          <span class="px-3.5 py-1.5 rounded-full border border-[#1c1c1e]/35">${tr('dashOpenDay')}</span>
-        </div>
-      </div>
+      <!-- Selected Day Preview Card / Empty State -->
+      ${renderDaySummaryCard({
+        dateStr: ui.selectedDate,
+        st: selSt,
+        heading: selHeading,
+        subtitlePrefix: store.state.lang === 'uk' ? 'Обраний день' : 'Selected day',
+        id: 'month-day-preview',
+        uk: store.state.lang === 'uk'
+      })}
     </div>
   `;
 }
@@ -181,6 +303,7 @@ export function renderMonthGrid() {
 export function renderWeekView() {
   const start = getWeekStart(ui.cursorDate);
   const td = todayStr();
+  const uk = store.state.lang === 'uk';
   let rows = '';
   for (let i = 0; i < 7; i++) {
     const ds = addDays(start, i);
@@ -189,37 +312,22 @@ export function renderWeekView() {
     const isSel = ds === ui.selectedDate;
     const isToday = ds === td;
     const isOverlayMatch = ui.activeFilters.length >= 2 && ui.activeFilters.every(c => st.dots[c]?.present);
+    const heading = `${dt.getDate()} ${tr('months')[dt.getMonth()]} ${dt.getFullYear()}`;
+    const subtitlePrefix = isToday ? `${tr('today')} · ${tr('weekdays')[i]}` : tr('weekdays')[i];
 
-    rows += `
-      <button data-action="select-date" data-date="${ds}" class="ed-card w-full p-3.5 border text-left flex items-center justify-between gap-3 transition cursor-pointer ${
-        isSel ? 'border-[var(--ed-lavender)] ring-1 ring-[var(--ed-lavender)]' : 'border-[var(--border)] hover:border-[var(--muted-foreground)]/40'
-      }" style="${isSel ? 'background:var(--ed-lav-soft)' : 'background:var(--card)'}">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-11 h-11 rounded-full flex flex-col items-center justify-center shrink-0" style="${isToday ? 'background:var(--ed-lavender);color:#1c1c1e' : 'background:var(--background);color:var(--foreground)'}">
-            <div class="text-[10px] font-bold uppercase opacity-75 leading-none">${tr('weekdays')[i]}</div>
-            <div class="text-sm font-extrabold tabular-nums leading-tight mt-0.5">${dt.getDate()}</div>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
-            ${st.kcal ? `<span class="px-2 py-0.5 rounded-full bg-[var(--background)] tabular-nums">${st.kcal} ${tr('kcal')}</span>` : ''}
-            ${st.waterEff ? `<span class="px-2 py-0.5 rounded-full bg-[var(--background)] tabular-nums">💧 ${st.waterEff} ${tr('ml')}</span>` : ''}
-            ${st.diuresisTotal ? `<span class="px-2 py-0.5 rounded-full bg-[var(--background)] tabular-nums">🟣 ${st.diuresisTotal} ${tr('ml')}</span>` : ''}
-            ${st.avgTemp ? `<span class="px-2 py-0.5 rounded-full bg-[var(--background)] tabular-nums">🌡 ${st.avgTemp}°C</span>` : ''}
-            ${st.avgSys ? `<span class="px-2 py-0.5 rounded-full bg-[var(--background)] tabular-nums">❤️ ${st.avgSys}/${st.avgDia}</span>` : ''}
-            ${st.avgSpo2 !== null ? `<span class="px-2 py-0.5 rounded-full bg-[var(--background)] tabular-nums">🫁 ${st.avgSpo2}%</span>` : ''}
-            ${st.stoolCount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-[var(--background)] tabular-nums">🟤 ${st.stoolCount}× · Т${st.lastBristol}</span>` : ''}
-            ${st.lastWeight !== null ? `<span class="px-2 py-0.5 rounded-full bg-[var(--background)] tabular-nums">⚖️ ${st.lastWeight.toFixed(1)} ${tr('kgUnit')}</span>` : ''}
-            ${st.byCat.mood.length ? `<span class="px-2 py-0.5 rounded-full bg-[var(--background)]">${esc(st.byCat.mood[st.byCat.mood.length - 1].moodLabel || '')}</span>` : ''}
-            ${!st.list.length ? `<span>—</span>` : ''}
-          </div>
-        </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          ${isOverlayMatch ? `<span class="text-xs font-bold" aria-label="Match">★</span>` : ''}
-          ${renderDotsHtml(st.dots, 'w-2.5 h-2.5')}
-        </div>
-      </button>
-    `;
+    rows += renderDaySummaryCard({
+      dateStr: ds,
+      st,
+      heading,
+      subtitlePrefix,
+      isSelected: isSel,
+      isToday,
+      isOverlayMatch,
+      showDots: true,
+      uk
+    });
   }
-  return `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 animate-fade">${rows}</div>`;
+  return `<div class="grid grid-cols-1 md:grid-cols-2 gap-3 animate-fade">${rows}</div>`;
 }
 
 export function renderYearView() {

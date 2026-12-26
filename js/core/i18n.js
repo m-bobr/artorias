@@ -168,7 +168,7 @@ export const T = {
     // Analytics
     analyticsTitle: 'Крос-категорійна аналітика',
     period7: '7 днів', period14: '14 днів', period30: '30 днів',
-    metricA: 'Метрика A', metricB: 'Метрика B',
+    metricA: 'A', metricB: 'B',
     insightsTitle: 'Автоматичні інсайти',
     reportsTitle: 'Експорт звітів для лікаря',
     printBpReport: 'Щоденник тиску (PDF / Друк)',
@@ -353,7 +353,7 @@ export const T = {
     seedDemoBtn: 'Load Demo Data',
     analyticsTitle: 'Cross-Category Analytics',
     period7: '7 days', period14: '14 days', period30: '30 days',
-    metricA: 'Metric A', metricB: 'Metric B',
+    metricA: 'A', metricB: 'B',
     insightsTitle: 'Automatic Insights',
     reportsTitle: 'Medical & Data Exports',
     printBpReport: 'BP Diary (PDF / Print)',

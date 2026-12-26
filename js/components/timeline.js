@@ -7,135 +7,55 @@ import {
 import { ICO } from '../core/icons.js';
 import { tr } from '../core/i18n.js';
 import {
-  esc, parseDate, classifyBP, classifyTemp, classifySpo2, classifyBristol, moodFromCoords
+  esc, parseDate, addDays, todayStr, classifyBP, classifyTemp, classifySpo2, classifyBristol, moodFromCoords
 } from '../core/clinical.js';
 import { store, ui, versionRank } from '../core/state.js';
 import { getDayStats, getPrevWeightEntry } from '../core/analytics.js';
 import { renderTempSvgChart } from './charts.js';
-import { renderDotsHtml, renderCriticalVitalsAlert } from './header.js';
+import { renderCriticalVitalsAlert } from './header.js';
+import { renderDaySummaryCard } from '../views/calendar.js';
 
 export function renderDayCard() {
   const rank = versionRank(store.state.activeVersion);
   const ds = ui.selectedDate;
   const dt = parseDate(ds);
   const st = getDayStats(ds);
+  const isToday = ds === todayStr();
+  const isYesterday = ds === addDays(todayStr(), -1);
+  const isTomorrow = ds === addDays(todayStr(), 1);
+  const hr = new Date().getHours();
+  const greeting = hr < 12 ? tr('dashGreetingMorning') : hr < 18 ? tr('dashGreetingDay') : tr('dashGreetingEvening');
+  const dayBadge = isToday ? greeting : isYesterday ? tr('dashYesterday') : isTomorrow ? tr('dashTomorrow') : tr('weekdays')[(dt.getDay() + 6) % 7];
   const dateHeading = `${dt.getDate()} ${tr('months')[dt.getMonth()]} ${dt.getFullYear()}`;
   const filteredList = ui.activeFilters.length
     ? st.list.filter(e => ui.activeFilters.includes(e.category))
     : st.list;
 
-  const kcalPct = Math.min(100, Math.round((st.kcal / st.kcalGoal) * 100));
-  const waterPct = Math.min(100, Math.round((st.waterEff / st.waterGoal) * 100));
+  const addBtnHtml = (!ui.guestShare && st.list.length > 0) ? `
+    <button data-action="open-quick-add" data-date="${ds}" class="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-1.5 rounded-full bg-[#1c1c1e] text-white text-xs font-bold hover:opacity-90 cursor-pointer shrink-0">
+      ${ICO.plus}<span>${tr('addEntry')}</span>
+    </button>
+  ` : null;
 
   return `
-    <section class="ed-card bg-[var(--card)] border border-[var(--border)] p-5 space-y-4">
-      ${renderCriticalVitalsAlert(st)}
-      <div class="flex items-start justify-between gap-2">
-        <div>
-          <div class="text-xs text-[var(--muted-foreground)]">${rank === 1 ? tr('summaryTitle') : tr('timelineTitle')}</div>
-          <h2 class="text-base font-extrabold leading-tight mt-0.5">${dateHeading}</h2>
-          <div class="flex items-center gap-1.5 mt-1.5">${renderDotsHtml(st.dots, 'w-2.5 h-2.5')}</div>
+    <div class="space-y-4 animate-fade">
+      ${renderDaySummaryCard({
+        dateStr: ds,
+        st,
+        heading: dateHeading,
+        subtitlePrefix: dayBadge,
+        interactive: false,
+        showDots: true,
+        headerRightHtml: addBtnHtml,
+        extraPills: (rank >= 4 && st.hasFever) ? [`💧 ${tr('adaptiveBoost')}`] : [],
+        uk: store.state.lang === 'uk'
+      })}
+
+      <section class="artorias-card rounded-2xl p-5 space-y-4">
+        ${renderCriticalVitalsAlert(st)}
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-bold">${rank === 1 ? tr('summaryTitle') : tr('timelineTitle')}</h3>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          ${ui.tab === 'calendar' ? `
-            <button data-action="open-day-tab" data-date="${ds}" class="inline-flex items-center gap-1 min-h-[40px] px-3.5 py-1.5 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs font-semibold hover:border-[var(--primary)] cursor-pointer">
-              <span>${tr('dashOpenDay')}</span><span>→</span>
-            </button>
-          ` : ''}
-          ${!ui.guestShare ? `
-            <button data-action="open-quick-add" class="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-1.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold hover:opacity-90 cursor-pointer shrink-0">
-              ${ICO.plus}<span>${tr('addEntry')}</span>
-            </button>
-          ` : ''}
-        </div>
-      </div>
-
-      ${rank >= 4 && st.hasFever ? `
-        <div class="px-3.5 py-2.5 rounded-2xl text-xs font-medium flex items-center gap-2" style="background:rgba(14,165,233,0.14)">
-          <span>💧</span><span>${tr('adaptiveBoost')}</span>
-        </div>
-      ` : ''}
-
-      <!-- KPI Summary Strip -->
-      <div class="grid grid-cols-2 gap-2.5 text-xs">
-        ${(!ui.guestShare || ui.guestShare.categories.includes('food')) ? `
-          <div ${!ui.guestShare ? 'data-action="quick-cat" data-cat="food" role="button" tabindex="0"' : ''} class="p-3 rounded-2xl bg-[var(--background)] border border-[var(--border)] ${!ui.guestShare ? 'cursor-pointer transition hover:border-[#7da632] active:scale-[0.99]' : ''}">
-            <div class="flex items-center justify-between">
-              <span class="text-[var(--muted-foreground)] flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${CAT_MAP.food.color}"></span>${tr('cat_food')}</span>
-              <span class="font-bold tabular-nums">${st.kcal} ${tr('kcal')}</span>
-            </div>
-            ${!(rank >= 4 && store.state.profile.sickMode) ? `
-              <div class="w-full h-1.5 rounded-full bg-[var(--border)] mt-1.5 overflow-hidden">
-                <div class="h-full rounded-full transition-all" style="width:${kcalPct}%;background:var(--ed-matcha)"></div>
-              </div>
-            ` : ''}
-            ${rank >= 3 && st.kcal > 0 ? `
-              <div class="mt-1.5 text-[var(--muted-foreground)] tabular-nums">
-                ${tr('prot')} ${st.protein} · ${tr('fat')} ${st.fat} · ${tr('carb')} ${st.carbs}
-              </div>
-            ` : ''}
-          </div>
-        ` : ''}
-
-        ${(!ui.guestShare || ui.guestShare.categories.includes('water')) ? `
-          <div ${!ui.guestShare ? 'data-action="quick-cat" data-cat="water" role="button" tabindex="0"' : ''} class="p-3 rounded-2xl bg-[var(--background)] border border-[var(--border)] ${!ui.guestShare ? 'cursor-pointer transition hover:border-[#0ea5e9] active:scale-[0.99]' : ''}">
-            <div class="flex items-center justify-between">
-              <span class="text-[var(--muted-foreground)] flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#0ea5e9"></span>${tr('effectiveShort')}</span>
-              <span class="font-bold tabular-nums">${st.waterEff} / ${st.waterGoal} ${tr('ml')}</span>
-            </div>
-            <div class="w-full h-1.5 rounded-full bg-[var(--border)] mt-1.5 overflow-hidden">
-              <div class="h-full rounded-full transition-all" style="width:${waterPct}%;background:#0ea5e9"></div>
-            </div>
-            <div class="mt-1.5 text-[var(--muted-foreground)] tabular-nums flex flex-wrap gap-x-2">
-              ${st.waterRaw !== st.waterEff ? `<span>${tr('totalFluidShort')}: ${st.waterRaw} ${tr('ml')}</span>` : ''}
-              ${rank >= 3 && st.caffeine > 0 ? `<span>☕ ${st.caffeine} ${tr('mgCaf')}</span>` : ''}
-            </div>
-          </div>
-        ` : ''}
-
-        ${(!ui.guestShare || ui.guestShare.categories.includes('temp')) && st.maxTemp !== null ? `
-          <div ${!ui.guestShare ? 'data-action="quick-cat" data-cat="temp" role="button" tabindex="0"' : ''} class="p-3 rounded-2xl bg-[var(--background)] border border-[var(--border)] ${!ui.guestShare ? 'cursor-pointer transition hover:border-[#d97706] active:scale-[0.99]' : ''}">
-            <div class="text-[var(--muted-foreground)] flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#d97706"></span>${tr('cat_temp')}</div>
-            <div class="font-bold mt-1 tabular-nums">${st.minTemp === st.maxTemp ? `${st.maxTemp}°C` : `${st.minTemp}–${st.maxTemp}°C`}</div>
-          </div>
-        ` : ''}
-
-        ${(!ui.guestShare || ui.guestShare.categories.includes('bp')) && st.avgSys !== null ? `
-          <div ${!ui.guestShare ? 'data-action="quick-cat" data-cat="bp" role="button" tabindex="0"' : ''} class="p-3 rounded-2xl bg-[var(--background)] border border-[var(--border)] ${!ui.guestShare ? 'cursor-pointer transition hover:border-[#ef4444] active:scale-[0.99]' : ''}">
-            <div class="text-[var(--muted-foreground)] flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#ef4444"></span>${tr('cat_bp')}</div>
-            <div class="font-bold mt-1 tabular-nums">${st.avgSys}/${st.avgDia}</div>
-            ${rank >= 4 && (st.avgBpMorn || st.avgBpEve) ? `
-              <div class="text-[var(--muted-foreground)] mt-0.5 tabular-nums">
-                ${st.avgBpMorn ? `${tr('bpAvgMorning')}: ${st.avgBpMorn.sys}/${st.avgBpMorn.dia}` : ''}
-                ${st.avgBpMorn && st.avgBpEve ? ' · ' : ''}
-                ${st.avgBpEve ? `${tr('bpAvgEvening')}: ${st.avgBpEve.sys}/${st.avgBpEve.dia}` : ''}
-              </div>
-            ` : ''}
-          </div>
-        ` : ''}
-
-        ${(!ui.guestShare || ui.guestShare.categories.includes('spo2')) && st.avgSpo2 !== null ? `
-          <div ${!ui.guestShare ? 'data-action="quick-cat" data-cat="spo2" role="button" tabindex="0"' : ''} class="p-3 rounded-2xl bg-[var(--background)] border border-[var(--border)] ${!ui.guestShare ? 'cursor-pointer transition hover:border-[#06b6d4] active:scale-[0.99]' : ''}">
-            <div class="text-[var(--muted-foreground)] flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#06b6d4"></span>${tr('cat_spo2')}</div>
-            <div class="font-bold mt-1 tabular-nums">${st.avgSpo2}%</div>
-            ${st.byCat.spo2.length > 1 ? `<div class="text-[var(--muted-foreground)] mt-0.5 tabular-nums">${st.minSpo2}–${st.maxSpo2}%</div>` : ''}
-          </div>
-        ` : ''}
-
-        ${(!ui.guestShare || ui.guestShare.categories.includes('stool')) && st.stoolCount > 0 ? `
-          <div ${!ui.guestShare ? 'data-action="quick-cat" data-cat="stool" role="button" tabindex="0"' : ''} class="p-3 rounded-2xl bg-[var(--background)] border border-[var(--border)] ${!ui.guestShare ? 'cursor-pointer transition hover:border-[#b45309] active:scale-[0.99]' : ''}">
-            <div class="text-[var(--muted-foreground)] flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#b45309"></span>${tr('cat_stool')}</div>
-            <div class="font-bold mt-1 tabular-nums">${st.stoolCount} ${store.state.lang === 'uk' ? 'раз(и)' : 'times'} · ${tr('stoolTypeShort')} ${st.lastBristol}</div>
-          </div>
-        ` : ''}
-
-        ${(!ui.guestShare || ui.guestShare.categories.includes('weight')) && st.lastWeight !== null ? `
-          <div ${!ui.guestShare ? 'data-action="quick-cat" data-cat="weight" role="button" tabindex="0"' : ''} class="p-3 rounded-2xl bg-[var(--background)] border border-[var(--border)] ${!ui.guestShare ? 'cursor-pointer transition hover:border-[#14b8a6] active:scale-[0.99]' : ''}">
-            <div class="text-[var(--muted-foreground)] flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#14b8a6"></span>${tr('cat_weight')}</div>
-            <div class="font-bold mt-1 tabular-nums">${st.lastWeight.toFixed(1)} ${tr('kgUnit')}</div>
-          </div>
-        ` : ''}
-      </div>
 
       <!-- 1-Tap Water & Diuresis Bars -->
       ${rank >= 3 && !ui.guestShare ? `
@@ -270,6 +190,7 @@ export function renderDayCard() {
         `;
       })() : ''}
     </section>
+    </div>
   `;
 }
 

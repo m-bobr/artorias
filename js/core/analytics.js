@@ -206,6 +206,7 @@ export function getMetricSeries(metric, days) {
     else if (metric === 'kcal') val = st.kcal || 0;
     else if (metric === 'temp') val = st.avgTemp;
     else if (metric === 'bpSys') val = st.avgSys;
+    else if (metric === 'bpDia') val = st.avgDia;
     else if (metric === 'spo2') val = st.avgSpo2;
     else if (metric === 'stoolCount') val = st.stoolCount || 0;
     else if (metric === 'bristol') val = st.avgBristol;
@@ -295,6 +296,66 @@ export function computeInsights(days) {
       text: store.state.lang === 'uk'
         ? `Середнє споживання за активні дні: ${avgK} ккал/день, білки ~${avgP} г/день.`
         : `Average intake across logged days: ${avgK} kcal/day, protein ~${avgP} g/day.`
+    });
+  }
+
+  // 5. Temperature summary
+  const tempDays = dayStats.filter(d => d.avgTemp !== null);
+  if (tempDays.length) {
+    const avgT = (tempDays.reduce((s, d) => s + Number(d.avgTemp), 0) / tempDays.length).toFixed(1);
+    const maxT = Math.max(...tempDays.map(d => Number(d.maxTemp))).toFixed(1);
+    const feverCount = tempDays.filter(d => d.hasFever).length;
+    insights.push({
+      color: '#eab308',
+      text: store.state.lang === 'uk'
+        ? `Температура (${tempDays.length} дн.): середня ${avgT}°C, макс ${maxT}°C${feverCount > 0 ? ` · днів із ≥37.3°C: ${feverCount}` : ''}.`
+        : `Temperature (${tempDays.length}d): avg ${avgT}°C, max ${maxT}°C${feverCount > 0 ? ` · fever days (≥37.3°C): ${feverCount}` : ''}.`
+    });
+  }
+
+  // 6. SpO₂ summary
+  const spo2Days = dayStats.filter(d => d.avgSpo2 !== null);
+  if (spo2Days.length) {
+    const avgS = Math.round(spo2Days.reduce((s, d) => s + Number(d.avgSpo2), 0) / spo2Days.length);
+    const minS = Math.min(...spo2Days.map(d => Number(d.minSpo2)));
+    const lowDays = spo2Days.filter(d => Number(d.minSpo2) < 95).length;
+    insights.push({
+      color: '#06b6d4',
+      text: store.state.lang === 'uk'
+        ? `Сатурація SpO₂ (${spo2Days.length} дн.): середня ${avgS}%, мін ${minS}%${lowDays > 0 ? ` · днів нижче 95%: ${lowDays}` : ''}.`
+        : `SpO₂ (${spo2Days.length}d): avg ${avgS}%, min ${minS}%${lowDays > 0 ? ` · days below 95%: ${lowDays}` : ''}.`
+    });
+  }
+
+  // 7. Stool / Bristol summary
+  const stoolDays = dayStats.filter(d => d.stoolCount > 0);
+  if (stoolDays.length) {
+    const totalStool = stoolDays.reduce((s, d) => s + d.stoolCount, 0);
+    const avgB = (stoolDays.reduce((s, d) => s + Number(d.avgBristol || 4), 0) / stoolDays.length).toFixed(1);
+    insights.push({
+      color: '#b45309',
+      text: store.state.lang === 'uk'
+        ? `Стілець (${stoolDays.length} дн.): всього ${totalStool} раз(и), середній тип за Бристолем ${avgB}.`
+        : `Stool (${stoolDays.length}d): ${totalStool} total entries, avg Bristol type ${avgB}.`
+    });
+  }
+
+  // 8. Weight trend (earliest -> latest)
+  const weightDays = [...dayStats].reverse().filter(d => d.lastWeight !== null);
+  if (weightDays.length) {
+    const firstW = Number(weightDays[0].lastWeight);
+    const lastW = Number(weightDays[weightDays.length - 1].lastWeight);
+    const delta = Math.round((lastW - firstW) * 10) / 10;
+    const dStr = delta > 0 ? `+${delta.toFixed(1)}` : delta.toFixed(1);
+    insights.push({
+      color: '#14b8a6',
+      text: store.state.lang === 'uk'
+        ? weightDays.length > 1
+          ? `Вага (${weightDays.length} дн.): ${firstW.toFixed(1)} → ${lastW.toFixed(1)} кг (Δ ${dStr} кг).`
+          : `Вага: ${lastW.toFixed(1)} кг (1 вимір за період).`
+        : weightDays.length > 1
+          ? `Weight (${weightDays.length}d): ${firstW.toFixed(1)} → ${lastW.toFixed(1)} kg (Δ ${dStr} kg).`
+          : `Weight: ${lastW.toFixed(1)} kg (1 reading in period).`
     });
   }
 

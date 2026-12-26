@@ -21,7 +21,7 @@ import { getVisibleEntries, getDayStats, getPrevWeightEntry } from '../core/anal
 import { getAllLocalFoods, searchLocalFoods, searchOpenFoodFacts, lookupBarcodeOFF } from '../core/food-api.js';
 import { renderHeader, renderSickModeBanner } from '../components/header.js';
 import { renderDayCard } from '../components/timeline.js';
-import { renderQuickAddModal, renderWidgetScreen, renderWidgetScreenInner } from '../components/forms.js';
+import { renderQuickAddModal, renderWidgetScreen, renderWidgetScreenInner, renderAddScreen, renderAddScreenInner } from '../components/forms.js';
 import { renderVersionsModal, renderRecipeModal, renderReportModal, showToast } from '../components/modals.js';
 import { renderDashboardTab, initDashInteractions } from '../views/dashboard.js';
 import { renderDayTab } from '../views/day.js';
@@ -48,11 +48,13 @@ export function initApp() {
     mainHtml = renderDashboardTab();
   } else if (ui.tab === 'widget') {
     mainHtml = renderWidgetScreen();
+  } else if (ui.tab === 'add') {
+    mainHtml = renderAddScreen();
   } else if (ui.tab === 'day') {
     mainHtml = renderDayTab();
   } else if (ui.tab === 'calendar') {
     let calContent = '';
-    if (ui.calView === 'day') calContent = `<div class="max-w-3xl mx-auto">${renderDayCard()}</div>`;
+    if (ui.calView === 'day') calContent = renderDayCard();
     else if (ui.calView === 'month') calContent = renderMonthGrid();
     else if (ui.calView === 'week') calContent = renderWeekView();
     else if (ui.calView === 'year') calContent = renderYearView();
@@ -70,7 +72,7 @@ export function initApp() {
     mainHtml = renderAchievementsTab();
   }
 
-  const isLocked = ui.tab === 'dashboard' || ui.tab === 'widget';
+  const isLocked = ui.tab === 'dashboard' || ui.tab === 'widget' || ui.tab === 'add';
   document.body.classList.toggle('dash-lock', isLocked);
   app.className = isLocked
     ? 'h-[100dvh] flex flex-col overflow-hidden'
@@ -104,6 +106,9 @@ function renderModal() {
     if (ui.tab === 'widget') {
       const ws = document.getElementById('widget-screen-root');
       if (ws) ws.innerHTML = renderWidgetScreenInner();
+    } else if (ui.tab === 'add') {
+      const addEl = document.getElementById('add-screen-root');
+      if (addEl) addEl.innerHTML = renderAddScreenInner();
     }
   }
 
@@ -220,14 +225,17 @@ function initQaFormState(defaultCat = null, editEntry = null) {
 }
 
 function openQuickAdd(defaultCat = null, editEntry = null) {
-  if (ui.tab === 'widget') {
-    ui.tab = 'dashboard';
-    ui.widgetCat = null;
-    render();
+  if (ui.tab !== 'add' && ui.tab !== 'widget') {
+    ui.prevTab = ui.tab || 'dashboard';
+  } else if (ui.tab === 'widget') {
+    ui.prevTab = 'dashboard';
   }
   initQaFormState(defaultCat, editEntry);
-  ui.modal = 'quickAdd';
-  renderModal();
+  ui.modal = null;
+  ui.widgetCat = null;
+  ui.tab = 'add';
+  render();
+  window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 function openWidgetScreen(cat, editEntry = null) {
@@ -357,11 +365,14 @@ function saveQuickAdd() {
 
   persistState();
   const fromWidget = ui.tab === 'widget' && !ui.modal;
+  const fromAdd = ui.tab === 'add' && !ui.modal;
   ui.modal = null;
   ui.editingId = null;
   if (fromWidget) {
     ui.tab = 'dashboard';
     ui.widgetCat = null;
+  } else if (fromAdd) {
+    ui.tab = ui.prevTab || 'dashboard';
   }
   render();
   showToast(tr('toastSaved'));
@@ -459,7 +470,12 @@ document.addEventListener('click', (ev) => {
     ui.cursorDate = fmtDate(d);
     render();
   }
-  else if (act === 'select-date' || act === 'select-month-date') {
+  else if (act === 'select-month-date') {
+    ui.selectedDate = btn.dataset.date;
+    ui.cursorDate = btn.dataset.date;
+    render();
+  }
+  else if (act === 'select-date') {
     ui.selectedDate = btn.dataset.date;
     ui.cursorDate = btn.dataset.date;
     ui.calView = 'day';
@@ -479,7 +495,13 @@ document.addEventListener('click', (ev) => {
     render();
   }
   else if (act === 'toggle-legend') { ui.showLegend = !ui.showLegend; render(); }
-  else if (act === 'open-quick-add') { openQuickAdd(); }
+  else if (act === 'open-quick-add') {
+    if (btn.dataset.date) {
+      ui.selectedDate = btn.dataset.date;
+      ui.cursorDate = btn.dataset.date;
+    }
+    openQuickAdd();
+  }
   else if (act === 'quick-cat') { openQuickAdd(btn.dataset.cat); }
   else if (act === 'quick-water') {
     const ml = Number(btn.dataset.ml) || 250;
@@ -505,6 +527,7 @@ document.addEventListener('click', (ev) => {
   }
   else if (act === 'open-widget-screen') { openWidgetScreen(btn.dataset.cat); }
   else if (act === 'close-widget-screen') { ui.editingId = null; ui.widgetCat = null; ui.tab = 'dashboard'; render(); }
+  else if (act === 'close-add-screen') { ui.editingId = null; ui.tab = ui.prevTab || 'dashboard'; render(); }
   else if (act === 'open-achievements') { ui.tab = 'achievements'; render(); }
   else if (act === 'close-achievements') { ui.tab = 'dashboard'; render(); }
   else if (act === 'cancel-widget-edit') { openWidgetScreen(ui.widgetCat || ui.qaCat); }
@@ -540,9 +563,11 @@ document.addEventListener('click', (ev) => {
       const clone = Object.assign({}, src, { id: uid(), date: ui.selectedDate, time: nowTimeStr() });
       store.state.entries.push(clone);
       const fromWidget = ui.tab === 'widget' && !ui.modal;
+      const fromAdd = ui.tab === 'add' && !ui.modal;
       persistState();
       ui.modal = null;
       if (fromWidget) { ui.tab = 'dashboard'; ui.widgetCat = null; }
+      else if (fromAdd) { ui.tab = ui.prevTab || 'dashboard'; }
       render();
       showToast(tr('toastSaved'));
     }
@@ -616,7 +641,7 @@ document.addEventListener('click', (ev) => {
   else if (act === 'save-qa') { saveQuickAdd(); }
   // Recipe Builder
   else if (act === 'open-recipe') { ui.modal = 'recipe'; ui.recipeName = ''; ui.recipeIngredients = []; ui.recipeIngSearch = ''; renderModal(); }
-  else if (act === 'back-to-qa') { ui.modal = ui.tab === 'widget' ? null : 'quickAdd'; renderModal(); }
+  else if (act === 'back-to-qa') { ui.modal = (ui.tab === 'widget' || ui.tab === 'add') ? null : 'quickAdd'; renderModal(); }
   else if (act === 'recipe-mode') { ui.recipeMode = btn.dataset.mode; renderModal(); }
   else if (act === 'rec-add-ing') {
     const f = getAllLocalFoods().find(x => x.id === btn.dataset.id);
@@ -658,7 +683,7 @@ document.addEventListener('click', (ev) => {
     persistState();
     ui.selectedFood = foodObj;
     ui.foodGrams = foodObj.portionG || 150;
-    ui.modal = ui.tab === 'widget' ? null : 'quickAdd';
+    ui.modal = (ui.tab === 'widget' || ui.tab === 'add') ? null : 'quickAdd';
     renderModal();
     showToast(tr('toastSaved'));
   }
@@ -691,6 +716,18 @@ document.addEventListener('click', (ev) => {
   }
   // Analytics & Reports
   else if (act === 'set-analytics-days') { ui.analyticsDays = Number(btn.dataset.days); render(); }
+  else if (act === 'analytics-pick-cat') {
+    const catToMetric = {
+      food: 'kcal', water: 'water', diuresis: 'diuresis', temp: 'temp',
+      bp: 'bpSys', spo2: 'spo2', stool: 'bristol', weight: 'weight', mood: 'mood'
+    };
+    const next = catToMetric[btn.dataset.cat];
+    if (next) {
+      if (next === ui.metricB) ui.metricB = ui.metricA;
+      ui.metricA = next;
+      render();
+    }
+  }
   else if (act === 'open-report') { ui.reportType = btn.dataset.type; ui.reportDays = ui.analyticsDays; ui.modal = 'report'; renderModal(); }
   else if (act === 'print-now') { window.print(); }
   else if (act === 'export-csv') { exportCSV(); }
@@ -911,7 +948,12 @@ document.addEventListener('change', (ev) => {
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape' && ui.modal) { ui.modal = null; ui.editingId = null; renderModal(); }
   else if (ev.key === 'Escape' && ui.tab === 'widget') { ui.editingId = null; ui.widgetCat = null; ui.tab = 'dashboard'; render(); }
+  else if (ev.key === 'Escape' && ui.tab === 'add') { ui.editingId = null; ui.tab = ui.prevTab || 'dashboard'; render(); }
   else if (ev.key === 'Escape' && ui.tab === 'achievements') { ui.tab = 'dashboard'; render(); }
+  else if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('[role="button"][data-action="open-day-tab"], [role="button"][data-action="select-date"]')) {
+    ev.preventDefault();
+    ev.target.click();
+  }
   else if (ev.key === 'Enter' && ev.target.id === 'qa-barcode-input') { ev.preventDefault(); lookupBarcodeOFF(ui.foodBarcode, renderModal, showToast); }
   else if (ev.key === 'Enter' && ev.target.id === 'qa-food-search') { ev.preventDefault(); searchOpenFoodFacts(ui.foodQuery, renderModal, showToast); }
 });

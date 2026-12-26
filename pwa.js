@@ -1,11 +1,41 @@
 (() => {
   'use strict';
 
-  // 1. Register Service Worker for offline support
+  // 1. Register Service Worker for offline support (disable & clean up on local dev servers)
   if ('serviceWorker' in navigator && location.hostname !== 'appassets.androidplatform.net') {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
-    });
+    const isLocalDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if (isLocalDev) {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      Promise.all([
+        navigator.serviceWorker.getRegistrations().then((regs) =>
+          Promise.all(regs.map((r) => r.unregister()))
+        ),
+        'caches' in window
+          ? caches.keys().then((keys) =>
+              Promise.all(keys.filter((k) => k.startsWith('artorias-pwa-')).map((k) => caches.delete(k)))
+            )
+          : Promise.resolve()
+      ]).then(() => {
+        try {
+          if (hadController && !sessionStorage.getItem('artorias_sw_cleared')) {
+            sessionStorage.setItem('artorias_sw_cleared', '1');
+            location.reload();
+          }
+        } catch (_) {}
+      }).catch(() => {});
+    } else {
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (reloaded) return;
+        reloaded = true;
+        location.reload();
+      });
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' })
+          .then((reg) => reg.update().catch(() => {}))
+          .catch(() => {});
+      });
+    }
   }
 
   // 2. Handle app shortcut (?quick=1)

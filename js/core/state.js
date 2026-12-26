@@ -53,6 +53,7 @@ export const ui = {
   metricA: 'water', // 'caffeine' | 'water' | 'diuresis' | 'balance' | 'kcal' | 'temp' | 'bpSys' | 'mood'
   metricB: 'diuresis',
   modal: null, // null | 'quickAdd' | 'versions' | 'recipe' | 'report' | 'confirm'
+  prevTab: 'dashboard',
   editingId: null,
   qaCat: 'food',
   // Quick Add Food state

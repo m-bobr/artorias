@@ -202,13 +202,18 @@ class MainActivity : AppCompatActivity() {
                         achBtn.click();
                         return 'achievements';
                       }
+                      var addBtn = document.querySelector('#add-screen-root [data-action="close-add-screen"]');
+                      if (addBtn && addBtn.getClientRects().length > 0) {
+                        addBtn.click();
+                        return 'add';
+                      }
                       return 'none';
                     })();
                 """.trimIndent()
 
                 webView.evaluateJavascript(script) { result ->
                     val handled = result?.trim('"')
-                    if (handled == "modal" || handled == "widget" || handled == "achievements") {
+                    if (handled == "modal" || handled == "widget" || handled == "achievements" || handled == "add") {
                         return@evaluateJavascript
                     }
                     if (webView.canGoBack()) {

@@ -651,3 +651,51 @@ export function renderWidgetScreenInner() {
 export function renderWidgetScreen() {
   return `<div id="widget-screen-root" class="flex-1 min-h-0 flex flex-col gap-2 animate-fade w-full md:max-w-xl md:mx-auto">${renderWidgetScreenInner()}</div>`;
 }
+
+export function renderAddScreenInner() {
+  const rank = versionRank(store.state.activeVersion);
+  const cat = ui.qaCat || 'food';
+  const isEdit = Boolean(ui.editingId);
+  const uk = store.state.lang === 'uk';
+
+  return `
+    <!-- Dedicated Add Entry Page Header (Centered Title) -->
+    <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 shrink-0">
+      <button data-action="close-add-screen" aria-label="${uk ? 'Назад' : 'Back'}" class="justify-self-start w-10 h-10 rounded-full bg-[var(--card)] border border-[var(--border)] inline-flex items-center justify-center hover:opacity-80 cursor-pointer shrink-0">${ICO.chevL}</button>
+      <h2 class="justify-self-center text-lg sm:text-xl font-extrabold tracking-tight truncate">${isEdit ? tr('editEntry') : (rank === 1 ? tr('addEntry') : tr('quickAdd'))}</h2>
+      <input id="qa-time" type="time" value="${esc(ui.qaTime)}" class="justify-self-end px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs tabular-nums shrink-0" />
+    </div>
+
+    <!-- All-Categories Horizontal Pill Switcher -->
+    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0 py-0.5">
+      ${getActiveCategories().map(c => `
+        <button data-action="qa-cat" data-cat="${c.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap cursor-pointer transition shrink-0"
+          style="${cat === c.id ? `background:${c.bgSoft};border-color:${c.color};color:var(--foreground)` : 'background:var(--card);border-color:var(--border);color:var(--muted-foreground)'}">
+          <span class="w-2 h-2 rounded-full" style="background:${c.color}"></span>
+          <span>${tr('cat_' + c.id)}</span>
+        </button>
+      `).join('')}
+    </div>
+
+    <!-- Single-Screen Proportional Form Card -->
+    <section class="ws-card ed-card bg-[var(--card)] border border-[var(--border)] flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
+      <div class="flex-1 min-h-0 flex flex-col overflow-y-auto no-scrollbar">
+        ${renderQuickAddFormBody(cat, true)}
+      </div>
+      <div class="shrink-0 flex flex-col gap-2 pt-2 border-t border-[var(--border)]/60">
+        <label class="block space-y-1 text-xs">
+          <span class="text-[var(--muted-foreground)]">${tr('noteLabel')}</span>
+          <input id="qa-note" type="text" value="${esc(ui.qaNote)}" placeholder="${tr('notePh')}" class="w-full px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs" />
+        </label>
+        <div class="flex items-center gap-2">
+          ${isEdit ? `<button data-action="close-add-screen" class="min-h-[42px] px-4 py-2 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs font-semibold cursor-pointer">${tr('cancel')}</button>` : ''}
+          <button data-action="save-qa" class="flex-1 min-h-[42px] px-5 py-2 rounded-full text-xs font-bold hover:opacity-90 cursor-pointer" style="background:var(--ed-matcha);color:#1c1c1e">${tr('save')}</button>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+export function renderAddScreen() {
+  return `<div id="add-screen-root" class="flex-1 min-h-0 flex flex-col gap-2 animate-fade w-full md:max-w-xl md:mx-auto">${renderAddScreenInner()}</div>`;
+}
