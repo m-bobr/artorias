@@ -1,5 +1,5 @@
 /* Artorias PWA Service Worker — Offline-First App Shell */
-const CACHE_NAME = 'artorias-pwa-v1.3.8-temp-colors';
+const CACHE_NAME = 'artorias-pwa-v1.3.9-diuresis-bar';
 const APP_SHELL = [
   './',
   './index.html',

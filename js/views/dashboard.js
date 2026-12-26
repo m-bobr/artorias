@@ -3,7 +3,7 @@ import { DASH_DEFAULT, DIURESIS_COLORS, BRISTOL_TYPES, STOOL_AMOUNTS } from '../
 import { ICO } from '../core/icons.js';
 import { tr } from '../core/i18n.js';
 import {
-  esc, formatElapsedSince, classifyBP, classifyTemp, getTempWidgetStyle, classifySpo2, classifyBristol, moodFromCoords, getDayMoodBackground
+  esc, formatElapsedSince, classifyBP, classifyTemp, getTempWidgetStyle, classifySpo2, classifyBristol, moodFromCoords, getDayMoodBackground, getDayDiuresisBarStyle
 } from '../core/clinical.js';
 import {
   store, ui, versionRank, getActiveCategories,
@@ -62,6 +62,7 @@ export function renderDashboardTab() {
   const layout = loadDashLayout();
   const has = (id) => !ui.guestShare || ui.guestShare.categories.includes(id);
   const diuPct = st.waterRaw > 0 ? Math.min(100, Math.round((st.diuresisTotal / st.waterRaw) * 100)) : (st.diuresisTotal > 0 ? 100 : 0);
+  const diuBar = getDayDiuresisBarStyle(st.byCat.diuresis);
   const bar = (pct, fillStyle, label) => `
     <div class="w-full dash-bar rounded-full hatch-track overflow-hidden flex items-center shrink-0" style="background-color:${fillStyle.track || 'var(--secondary)'}">
       <div class="h-full rounded-full ${fillStyle.cls || ''} flex items-center px-2.5 text-[10px] sm:text-[11px] font-extrabold tabular-nums whitespace-nowrap overflow-hidden transition-all duration-300" style="width:${Math.max(22, pct)}%;${fillStyle.style || ''}">${label}</div>
@@ -79,7 +80,7 @@ export function renderDashboardTab() {
           </div>${corner}
         </div>
         <div class="${sz === '1x1' ? 'dash-kpi-sm' : 'dash-kpi-lg'} font-extrabold tracking-tight tabular-nums">${st.diuresisTotal} <span class="text-xs sm:text-sm font-medium text-white/60">${tr('ml')}</span></div>
-        ${bar(diuPct, { cls: '', style: 'background:var(--ed-lavender);color:#fff', track: 'rgba(255,255,255,0.12)' }, `${diuPct}%`)}`
+        ${bar(diuPct, { cls: '', style: `background:${diuBar.background};color:${diuBar.color}`, track: 'rgba(255,255,255,0.12)' }, `${diuPct}%`)}`
     },
     water: {
       show: has('water'),

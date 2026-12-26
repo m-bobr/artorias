@@ -1,5 +1,5 @@
 // Date, encoding, validation & clinical classification helpers
-import { BRISTOL_TYPES } from './constants.js';
+import { BRISTOL_TYPES, DIURESIS_COLORS } from './constants.js';
 
 export function fmtDate(d) {
   const y = d.getFullYear();
@@ -112,6 +112,25 @@ export function getDayMoodBackground(moodEntries) {
   const c2 = moodColorFromCoords(last.moodEnergy ?? 5, last.moodPleasant ?? 5);
   if (moodEntries.length === 1 || c1 === c2) return c2;
   return `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)`;
+}
+
+export function diuresisColorSwatch(colorId) {
+  const found = DIURESIS_COLORS.find(c => c.id === colorId);
+  return found ? found.swatch : DIURESIS_COLORS[1].swatch;
+}
+
+export function getDayDiuresisBarStyle(diuresisEntries) {
+  if (!Array.isArray(diuresisEntries) || diuresisEntries.length === 0) {
+    return { background: 'var(--ed-lavender)', color: '#fff' };
+  }
+  const first = diuresisEntries[0];
+  const last = diuresisEntries[diuresisEntries.length - 1];
+  const c1 = diuresisColorSwatch(first.diuresisColor);
+  const c2 = diuresisColorSwatch(last.diuresisColor);
+  if (diuresisEntries.length === 1 || c1 === c2) {
+    return { background: c2, color: '#1c1c1e' };
+  }
+  return { background: `linear-gradient(90deg, ${c1} 0%, ${c2} 100%)`, color: '#1c1c1e' };
 }
 
 export function calcNutrition(food, grams) {
