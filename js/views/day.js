@@ -66,7 +66,7 @@ export function renderDayTab() {
       })}
 
       <!-- Day Timeline & Intra-day Temperature Curve -->
-      <section class="artorias-card rounded-2xl p-5 space-y-4">
+      <section class="ed-card bg-[var(--card)] border border-[var(--border)] p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-sm font-bold">${tr('timelineTitle')}</h3>
           <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">

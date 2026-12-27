@@ -207,13 +207,23 @@ class MainActivity : AppCompatActivity() {
                         addBtn.click();
                         return 'add';
                       }
+                      var advBtn = document.querySelector('#advanced-settings-screen-root [data-action="close-advanced-settings"]');
+                      if (advBtn && advBtn.getClientRects().length > 0) {
+                        advBtn.click();
+                        return 'advancedSettings';
+                      }
+                      var settingsBtn = document.querySelector('#settings-screen-root [data-action="close-settings"]');
+                      if (settingsBtn && settingsBtn.getClientRects().length > 0) {
+                        settingsBtn.click();
+                        return 'settings';
+                      }
                       return 'none';
                     })();
                 """.trimIndent()
 
                 webView.evaluateJavascript(script) { result ->
                     val handled = result?.trim('"')
-                    if (handled == "modal" || handled == "widget" || handled == "achievements" || handled == "add") {
+                    if (handled == "modal" || handled == "widget" || handled == "achievements" || handled == "add" || handled == "advancedSettings" || handled == "settings") {
                         return@evaluateJavascript
                     }
                     if (webView.canGoBack()) {

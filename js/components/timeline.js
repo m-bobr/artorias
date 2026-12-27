@@ -2,14 +2,14 @@
 import {
   CAT_MAP, DRINK_TYPES, DIURESIS_COLORS, DIURESIS_TAGS, MEAL_SLOTS,
   TEMP_METHODS, TEMP_SYMPTOMS, BP_CONTEXTS, SPO2_CONTEXTS,
-  STOOL_AMOUNTS, STOOL_TAGS, WEIGHT_CONTEXTS, MOOD_TRIGGERS
+  STOOL_AMOUNTS, STOOL_COLORS, STOOL_TAGS, WEIGHT_CONTEXTS, MOOD_TRIGGERS
 } from '../core/constants.js';
 import { ICO } from '../core/icons.js';
 import { tr } from '../core/i18n.js';
 import {
-  esc, parseDate, addDays, todayStr, classifyBP, classifyTemp, classifySpo2, classifyBristol, moodFromCoords
+  esc, parseDate, addDays, todayStr, classifyBP, classifyTemp, classifySpo2, classifyBristol, moodFromCoords, normalizeDiuresisColor
 } from '../core/clinical.js';
-import { store, ui, versionRank } from '../core/state.js';
+import { store, ui, versionRank, getEntrySettings } from '../core/state.js';
 import { getDayStats, getPrevWeightEntry } from '../core/analytics.js';
 import { renderTempSvgChart } from './charts.js';
 import { renderCriticalVitalsAlert } from './header.js';
@@ -51,7 +51,7 @@ export function renderDayCard() {
         uk: store.state.lang === 'uk'
       })}
 
-      <section class="artorias-card rounded-2xl p-5 space-y-4">
+      <section class="ed-card bg-[var(--card)] border border-[var(--border)] p-5 space-y-4">
         ${renderCriticalVitalsAlert(st)}
         <div class="flex items-center justify-between gap-2">
           <h3 class="text-sm font-bold">${rank === 1 ? tr('summaryTitle') : tr('timelineTitle')}</h3>
@@ -206,13 +206,18 @@ export function renderTimelineItem(e, rank) {
       : `${Number(e.kcal) || 0} ${tr('kcal')}`;
     if (slot && rank >= 3) badge = `<span class="px-2 py-0.5 rounded-full bg-[var(--secondary)] text-xs text-[var(--muted-foreground)]">${store.state.lang === 'uk' ? slot.uk : slot.en}</span>`;
   } else if (e.category === 'water') {
-    const dr = DRINK_TYPES.find(d => d.id === e.drinkType) || DRINK_TYPES[0];
-    title = `${store.state.lang === 'uk' ? dr.uk : dr.en} · ${Number(e.ml) || 0} ${tr('ml')}`;
+    const esDrinks = getEntrySettings().water.drinks || [];
+    const dr = esDrinks.find(d => d.id === e.drinkType)
+      || DRINK_TYPES.find(d => d.id === e.drinkType)
+      || (e.drinkType === 'latte' ? { uk: 'Латте / Капучино', en: 'Latte / Cappuccino' } : null)
+      || { uk: e.drinkType || tr('cat_water'), en: e.drinkType || tr('cat_water') };
+    title = `${esc(store.state.lang === 'uk' ? dr.uk : dr.en)} · ${Number(e.ml) || 0} ${tr('ml')}`;
     sub = rank >= 3 && e.effectiveMl && e.effectiveMl !== e.ml
       ? `${tr('effectiveHydration')}: ${Number(e.effectiveMl) || 0} ${tr('ml')}${e.caffeineMg ? ` · ☕ ${Number(e.caffeineMg) || 0} ${tr('mgCaf')}` : ''}`
       : (e.caffeineMg ? `☕ ${Number(e.caffeineMg) || 0} ${tr('mgCaf')}` : '');
   } else if (e.category === 'diuresis') {
-    const col = DIURESIS_COLORS.find(x => x.id === e.diuresisColor) || DIURESIS_COLORS[1];
+    const normCol = normalizeDiuresisColor(e.diuresisColor);
+    const col = DIURESIS_COLORS.find(x => x.id === normCol) || DIURESIS_COLORS[2];
     title = `${tr('cat_diuresis')} · ${Number(e.ml) || 0} ${tr('ml')}`;
     const tags = (e.diuresisTags || []).map(tid => {
       const tg = DIURESIS_TAGS.find(x => x.id === tid);
@@ -224,9 +229,10 @@ export function renderTimelineItem(e, rank) {
     const tc = classifyTemp(e.tempC);
     title = `${Number(e.tempC).toFixed(1)} ${tr('tempUnit')}`;
     const mObj = TEMP_METHODS.find(x => x.id === e.method);
+    const esSyms = getEntrySettings().temp.symptoms || [];
     const syms = (e.symptoms || []).map(sid => {
-      const s = TEMP_SYMPTOMS.find(x => x.id === sid);
-      return s ? (store.state.lang === 'uk' ? s.uk : s.en) : esc(sid);
+      const s = esSyms.find(x => x.id === sid) || TEMP_SYMPTOMS.find(x => x.id === sid);
+      return s ? esc(store.state.lang === 'uk' ? s.uk : s.en) : esc(sid);
     });
     sub = [
       mObj ? (store.state.lang === 'uk' ? mObj.uk : mObj.en) : '',
@@ -257,12 +263,17 @@ export function renderTimelineItem(e, rank) {
     const cls = classifyBristol(e.bristol);
     const amt = STOOL_AMOUNTS.find(a => a.id === e.stoolAmount);
     title = `${tr('cat_stool')} · ${tr('stoolTypeShort')} ${cls.type}${amt ? ` <span class="text-[var(--muted-foreground)] font-normal">· ${store.state.lang === 'uk' ? amt.uk : amt.en}</span>` : ''}`;
+    const esStoolTags = getEntrySettings().stool.tags || [];
     const tags = (e.stoolTags || []).map(tid => {
-      const tg = STOOL_TAGS.find(x => x.id === tid);
-      return tg ? (store.state.lang === 'uk' ? tg.uk : tg.en) : esc(tid);
+      const tg = esStoolTags.find(x => x.id === tid)
+        || STOOL_TAGS.find(x => x.id === tid)
+        || (tid === 'blood' ? { uk: 'Домішки крові', en: 'Blood traces' } : null);
+      return tg ? esc(store.state.lang === 'uk' ? tg.uk : tg.en) : esc(tid);
     });
     sub = [store.state.lang === 'uk' ? cls.uk : cls.en, ...tags].filter(Boolean).join(' · ');
-    badge = `<span class="px-2 py-0.5 rounded-full text-xs font-medium" style="background:${cls.color}22;color:${cls.color}">${store.state.lang === 'uk' ? cls.zoneUk : cls.zoneEn}</span>`;
+    const sc = e.stoolColor ? STOOL_COLORS.find(x => x.id === e.stoolColor) : null;
+    const scDot = sc && sc.id !== 'brown' ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border border-[var(--border)] bg-[var(--card)]"><span class="w-2 h-2 rounded-full" style="background:${sc.swatch}"></span>${store.state.lang === 'uk' ? sc.uk : sc.en}</span>` : '';
+    badge = `<span class="px-2 py-0.5 rounded-full text-xs font-medium" style="background:${cls.color}22;color:${cls.color}">${store.state.lang === 'uk' ? cls.zoneUk : cls.zoneEn}</span>${scDot}`;
   } else if (e.category === 'weight') {
     title = `${Number(e.weightKg).toFixed(1)} ${tr('kgUnit')}`;
     const ctxs = (e.weightContext || []).map(cid => {
@@ -280,9 +291,10 @@ export function renderTimelineItem(e, rank) {
     }
   } else if (e.category === 'mood') {
     title = esc(e.moodLabel || moodFromCoords(e.moodEnergy || 5, e.moodPleasant || 5, store.state.lang));
+    const esTrigs = getEntrySettings().mood.triggers || [];
     const trigs = (e.moodTriggers || []).map(tid => {
-      const x = MOOD_TRIGGERS.find(m => m.id === tid);
-      return x ? (store.state.lang === 'uk' ? x.uk : x.en) : esc(tid);
+      const x = esTrigs.find(m => m.id === tid) || MOOD_TRIGGERS.find(m => m.id === tid);
+      return x ? esc(store.state.lang === 'uk' ? x.uk : x.en) : esc(tid);
     });
     sub = rank >= 4
       ? `${store.state.lang === 'uk' ? 'Енергія' : 'Energy'} ${Number(e.moodEnergy) || 5}/10 · ${store.state.lang === 'uk' ? 'Приємність' : 'Pleasant'} ${Number(e.moodPleasant) || 5}/10${trigs.length ? ' · ' + trigs.join(', ') : ''}`

@@ -37,7 +37,7 @@ export function getAvailableTabs() {
     { id: 'day',       label: tr('navDay'),       icon: ICO.day,   minRank: 1 },
     { id: 'calendar',  label: tr('navCalendar'),  icon: ICO.cal,   minRank: 1 },
     { id: 'analytics', label: tr('navAnalytics'), icon: ICO.chart, minRank: 4 },
-    { id: 'profile',   label: tr('navProfile'),   icon: ICO.user,  minRank: 1 }
+    { id: 'profile',   label: tr('navProfile'),   icon: ICO.user,     minRank: 1 }
   ].filter(t => rank >= t.minRank && (!ui.guestShare || t.id !== 'profile'));
 }
 
@@ -53,6 +53,11 @@ export function renderCriticalVitalsAlert(st) {
       <p class="text-xs leading-relaxed">${tr('criticalAlertBody')}</p>
     </div>
   `;
+}
+
+export const SUB_PAGE_TABS = new Set(['add', 'widget', 'settings', 'advancedSettings', 'achievements']);
+export function isSubPageTab(tab = ui.tab) {
+  return SUB_PAGE_TABS.has(tab);
 }
 
 export function renderHeader() {
@@ -75,23 +80,25 @@ export function renderHeader() {
       </div>
     ` : ''}
 
+    ${!isSubPageTab() ? `
     <header class="sticky top-0 z-30 bg-[var(--background)]/92 backdrop-blur-md shrink-0">
       <div class="max-w-4xl mx-auto px-3 sm:px-4 md:px-6 h-14 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 shrink-0">
-          <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style="background:var(--ed-charcoal)">
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 12.5H7L9.5 7.5L12.5 17L15.2 6.5L17.4 12.5H21" stroke="#c5d882" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5">
-              <h1 class="text-base font-extrabold tracking-tight leading-none">Artorias</h1>
-              ${!ui.guestShare ? `
-                <button data-action="open-versions" class="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 rounded-full bg-[var(--card)] text-[11px] font-mono text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition" title="${tr('versionManager')}">
-                  <span>${esc(store.state.activeVersion)}</span>
-                </button>
-              ` : ''}
+          ${!ui.guestShare ? `
+            <button data-action="open-settings" aria-label="${tr('navSettings')}" title="${tr('navSettings')}" ${ui.tab === 'settings' ? 'aria-current="page"' : ''}
+              class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition hover:opacity-90 active:scale-95 ${ui.tab === 'settings' ? 'ring-2 ring-[var(--ed-matcha)]' : ''}"
+              style="${ui.tab === 'settings' ? 'background:var(--ed-matcha);color:#1c1c1e' : 'background:var(--ed-charcoal);color:#c5d882'}">
+              ${ICO.settings}
+            </button>
+          ` : `
+            <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style="background:var(--ed-charcoal)">
+              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 12.5H7L9.5 7.5L12.5 17L15.2 6.5L17.4 12.5H21" stroke="#c5d882" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
             </div>
+          `}
+          <div class="min-w-0">
+            <h1 class="text-base font-extrabold tracking-tight leading-none">Artorias</h1>
           </div>
         </div>
 
@@ -104,6 +111,7 @@ export function renderHeader() {
         </div>
       </div>
     </header>
+    ` : ''}
 
     <!-- Floating Dark Pill Navigation Dock + Detached Circular + Button -->
     ${!ui.guestShareExpired ? `

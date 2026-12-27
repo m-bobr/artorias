@@ -1,5 +1,5 @@
 /* Artorias PWA Service Worker — Offline-First App Shell */
-const CACHE_NAME = 'artorias-pwa-v1.3.20-metric-labels';
+const CACHE_NAME = 'artorias-pwa-v1.4.6-mood-touch-pad';
 const APP_SHELL = [
   './',
   './index.html',
@@ -23,12 +23,15 @@ const APP_SHELL = [
   './js/components/header.js',
   './js/components/timeline.js',
   './js/components/forms.js',
+  './js/components/v2-characters.js',
   './js/components/modals.js',
   './js/views/dashboard.js',
   './js/views/day.js',
   './js/views/calendar.js',
   './js/views/analytics.js',
   './js/views/profile.js',
+  './js/views/settings.js',
+  './js/views/advanced-settings.js',
   './js/views/achievements.js',
   './js/actions/controller.js',
   './icons/icon.svg',

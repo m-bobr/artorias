@@ -1,5 +1,5 @@
 // Date, encoding, validation & clinical classification helpers
-import { BRISTOL_TYPES, DIURESIS_COLORS } from './constants.js';
+import { BRISTOL_TYPES, DIURESIS_COLORS, LEGACY_DIURESIS_MAP, MOOD_V2_THEMES } from './constants.js';
 
 export function fmtDate(d) {
   const y = d.getFullYear();
@@ -114,9 +114,29 @@ export function getDayMoodBackground(moodEntries) {
   return `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)`;
 }
 
+export function moodLevelFromPleasant(pleasant) {
+  const p = Number(pleasant ?? 5.5);
+  if (p < 2.6) return 1;
+  if (p < 4.6) return 2;
+  if (p < 6.6) return 3;
+  if (p < 8.6) return 4;
+  return 5;
+}
+
+export function moodColorFromLevel(level) {
+  const t = MOOD_V2_THEMES[Number(level)] || MOOD_V2_THEMES[3];
+  return t.color;
+}
+
+export function normalizeDiuresisColor(colorId) {
+  const mapped = LEGACY_DIURESIS_MAP[colorId] || colorId;
+  return DIURESIS_COLORS.some(c => c.id === mapped) ? mapped : 'clear_yellow';
+}
+
 export function diuresisColorSwatch(colorId) {
-  const found = DIURESIS_COLORS.find(c => c.id === colorId);
-  return found ? found.swatch : DIURESIS_COLORS[1].swatch;
+  const norm = normalizeDiuresisColor(colorId);
+  const found = DIURESIS_COLORS.find(c => c.id === norm);
+  return found ? found.swatch : '#fef08a';
 }
 
 export function getDayDiuresisBarStyle(diuresisEntries) {

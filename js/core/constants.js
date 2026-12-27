@@ -79,20 +79,24 @@ export const TIME_RE = /^\d{2}:\d{2}$/;
 
 export const DRINK_TYPES = [
   { id: 'water',  factor: 1.00, cafPer100: 0,  kcalPer100: 0,  uk: 'Вода',         en: 'Water' },
-  { id: 'tea',    factor: 0.95, cafPer100: 15, kcalPer100: 0,  uk: 'Чай / Трави',  en: 'Tea / Herbal' },
-  { id: 'coffee', factor: 0.80, cafPer100: 40, kcalPer100: 2,  uk: 'Кава',         en: 'Coffee' },
-  { id: 'latte',  factor: 0.80, cafPer100: 26, kcalPer100: 55, uk: 'Латте / Капучино', en: 'Latte / Cappuccino' },
+  { id: 'tea',    factor: 0.95, cafPer100: 15, kcalPer100: 0,  uk: 'Чай',            en: 'Tea' },
+  { id: 'coffee', factor: 0.80, cafPer100: 40, kcalPer100: 2,  uk: 'Кава',           en: 'Coffee' },
+  { id: 'milk',   factor: 1.00, cafPer100: 0,  kcalPer100: 60, uk: 'Молоко',         en: 'Milk' },
   { id: 'juice',  factor: 0.85, cafPer100: 0,  kcalPer100: 45, uk: 'Сік / Морс',   en: 'Juice' },
   { id: 'soda',   factor: 0.75, cafPer100: 10, kcalPer100: 42, uk: 'Солодкий напій', en: 'Sweet Drink' }
 ];
 
 export const DIURESIS_COLORS = [
-  { id: 'clear',  swatch: '#bae6fd', alert: false, uk: 'Прозора',        en: 'Clear' },
-  { id: 'pale',   swatch: '#fef08a', alert: false, uk: 'Світло-жовта',   en: 'Pale yellow' },
-  { id: 'yellow', swatch: '#facc15', alert: false, uk: 'Жовта',          en: 'Yellow' },
-  { id: 'dark',   swatch: '#d97706', alert: true,  uk: 'Темна',          en: 'Dark amber' },
-  { id: 'cloudy', swatch: '#a8a29e', alert: true,  uk: 'Каламутна',      en: 'Cloudy' }
+  { id: 'white',        swatch: '#f8fafc', alert: false, uk: 'Білий',           en: 'White' },
+  { id: 'pale',         swatch: '#fef9c3', alert: false, uk: 'Блідий',          en: 'Pale' },
+  { id: 'clear_yellow', swatch: '#fef08a', alert: false, uk: 'Прозоро-Жовтий',  en: 'Clear Yellow' },
+  { id: 'dark_yellow',  swatch: '#eab308', alert: false, uk: 'Темно-Жовтий',    en: 'Dark Yellow' },
+  { id: 'amber',        swatch: '#d97706', alert: true,  uk: 'Бурштиновий',     en: 'Amber' },
+  { id: 'orange',       swatch: '#f97316', alert: true,  uk: 'Оранжевий',       en: 'Orange' },
+  { id: 'light_red',    swatch: '#f87171', alert: true,  uk: 'Світло-Червоний', en: 'Light Red' },
+  { id: 'dark_red',     swatch: '#b91c1c', alert: true,  uk: 'Темно-Червоний',  en: 'Dark Red' }
 ];
+export const LEGACY_DIURESIS_MAP = { clear: 'white', yellow: 'dark_yellow', dark: 'amber', cloudy: 'amber' };
 
 export const DIURESIS_TAGS = [
   { id: 'nocturia',   uk: 'Нічний (ніктурія)', en: 'Nighttime' },
@@ -141,9 +145,9 @@ export const SPO2_CONTEXTS = [
 export const BRISTOL_TYPES = [
   { type: 1, color: '#ef4444', alert: true,  uk: 'Окремі тверді грудочки',   en: 'Separate hard lumps',         zoneUk: 'Сильний закреп',  zoneEn: 'Severe constipation', icon: '● ● ●' },
   { type: 2, color: '#f59e0b', alert: true,  uk: 'Грудкувата, тверда',       en: 'Lumpy & sausage-like',        zoneUk: 'Закреп',          zoneEn: 'Constipation',        icon: '●●●' },
-  { type: 3, color: '#10b981', alert: false, uk: 'Із тріщинами на поверхні', en: 'Sausage with cracks',         zoneUk: 'Норма',           zoneEn: 'Normal',              icon: '▬ ▬' },
-  { type: 4, color: '#059669', alert: false, uk: 'Гладка і мʼяка (ідеал)',   en: 'Smooth & soft (ideal)',       zoneUk: 'Ідеальна норма',  zoneEn: 'Ideal normal',        icon: '━━━' },
-  { type: 5, color: '#f59e0b', alert: false, uk: 'Мʼякі шматочки з краями',  en: 'Soft blobs with clear edges', zoneUk: 'Мало клітковини', zoneEn: 'Low fiber',           icon: '◉ ◉' },
+  { type: 3, color: '#22c55e', alert: false, uk: 'Із тріщинами на поверхні', en: 'Sausage with cracks',         zoneUk: 'Норма',           zoneEn: 'Normal',              icon: '▬ ▬' },
+  { type: 4, color: '#10b981', alert: false, uk: 'Гладка і мʼяка (ідеал)',   en: 'Smooth & soft (ideal)',       zoneUk: 'Ідеальна норма',  zoneEn: 'Ideal normal',        icon: '━━━' },
+  { type: 5, color: '#eab308', alert: false, uk: 'Мʼякі шматочки з краями',  en: 'Soft blobs with clear edges', zoneUk: 'Мало клітковини', zoneEn: 'Low fiber',           icon: '◉ ◉' },
   { type: 6, color: '#f97316', alert: true,  uk: 'Кашоподібна, пухка',       en: 'Mushy / fluffy pieces',       zoneUk: 'Легка діарея',    zoneEn: 'Mild diarrhea',       icon: '≋ ≋' },
   { type: 7, color: '#dc2626', alert: true,  uk: 'Рідка, водяниста',         en: 'Watery / entirely liquid',    zoneUk: 'Діарея',          zoneEn: 'Diarrhea',            icon: '〰〰' }
 ];
@@ -154,12 +158,20 @@ export const STOOL_AMOUNTS = [
   { id: 'large',  uk: 'Багато',   en: 'Large' }
 ];
 
+export const STOOL_COLORS = [
+  { id: 'brown', swatch: '#8b5a2b', wave: '#a16b38', alert: false, uk: 'Коричневий', en: 'Brown' },
+  { id: 'dark',  swatch: '#3f2310', wave: '#54321a', alert: false, uk: 'Темний',     en: 'Dark' },
+  { id: 'light', swatch: '#ca8a04', wave: '#eab308', alert: false, uk: 'Світлий',    en: 'Light' },
+  { id: 'green', swatch: '#15803d', wave: '#22c55e', alert: false, uk: 'Зелений',    en: 'Green' },
+  { id: 'red',   swatch: '#b91c1c', wave: '#ef4444', alert: true,  uk: 'Червоний',   en: 'Red' }
+];
+
 export const STOOL_TAGS = [
-  { id: 'urgency',   uk: 'Терміново',         en: 'Urgency' },
-  { id: 'straining', uk: 'Натужування',       en: 'Straining' },
-  { id: 'pain',      uk: 'Дискомфорт / біль', en: 'Pain / discomfort' },
-  { id: 'mucus',     uk: 'Слиз',              en: 'Mucus' },
-  { id: 'blood',     uk: 'Домішки крові',     en: 'Blood traces' }
+  { id: 'urgency',    uk: 'Терміново',   en: 'Urgency' },
+  { id: 'straining',  uk: 'Натужування', en: 'Straining' },
+  { id: 'discomfort', uk: 'Дискомфорт',  en: 'Discomfort' },
+  { id: 'pain',       uk: 'Біль',        en: 'Pain' },
+  { id: 'mucus',      uk: 'Слиз',        en: 'Mucus' }
 ];
 
 export const WEIGHT_MIN_KG = 1;
@@ -175,16 +187,75 @@ export const WEIGHT_CONTEXTS = [
 export const MOOD_TRIGGERS = [
   { id: 'sleep',   uk: 'Сон',         en: 'Sleep' },
   { id: 'work',    uk: 'Робота',      en: 'Work' },
+  { id: 'walk',    uk: 'Прогулянка',  en: 'Walk' },
+  { id: 'sport',   uk: 'Спорт',       en: 'Sport' },
+  { id: 'social',  uk: 'Спілкування', en: 'Social' },
+  { id: 'stress',  uk: 'Стрес',       en: 'Stress' },
   { id: 'family',  uk: 'Сімʼя',       en: 'Family' },
   { id: 'weather', uk: 'Погода',      en: 'Weather' },
-  { id: 'sport',   uk: 'Спорт',       en: 'Sport' },
   { id: 'health',  uk: 'Самопочуття', en: 'Health' },
   { id: 'coffee',  uk: 'Кава',        en: 'Coffee' },
   { id: 'rest',    uk: 'Відпочинок',  en: 'Rest' }
 ];
+
+export const MOOD_V2_THEMES = {
+  1: { color: '#ef4444', pillBg: 'rgba(239,68,68,0.16)', pillBorder: 'rgba(239,68,68,0.42)', pillText: '#fecaca', btnUk: 'Важко',  btnEn: 'Rough',  uk: 'Пригнічений', en: 'Low',      subUk: 'Потрібен відпочинок', subEn: 'Needs rest',        pleasant: 1.5, sparkles: false },
+  2: { color: '#38bdf8', pillBg: 'rgba(56,189,248,0.14)', pillBorder: 'rgba(56,189,248,0.38)', pillText: '#bae6fd', btnUk: 'Втома',  btnEn: 'Tired',  uk: 'Втома',       en: 'Tired',    subUk: 'Низький ресурс',      subEn: 'Low battery',       pleasant: 3.5, sparkles: false },
+  3: { color: '#9c97d1', pillBg: 'rgba(156,151,209,0.16)', pillBorder: 'rgba(156,151,209,0.40)', pillText: '#e0e7ff', btnUk: 'Спокій', btnEn: 'Calm',   uk: 'Спокій',      en: 'Calm',     subUk: 'Рівний стан',         subEn: 'Steady & balanced', pleasant: 5.5, sparkles: false },
+  4: { color: '#b8cc72', pillBg: 'rgba(184,204,114,0.16)', pillBorder: 'rgba(184,204,114,0.38)', pillText: '#d9f99d', btnUk: 'Добре',  btnEn: 'Good',   uk: 'Добре',       en: 'Good',     subUk: 'Легкість і фокус',    subEn: 'Light & focused',   pleasant: 7.8, sparkles: true },
+  5: { color: '#fbbf24', pillBg: 'rgba(251,191,36,0.16)', pillBorder: 'rgba(251,191,36,0.40)', pillText: '#fde68a', btnUk: 'Супер',  btnEn: 'Great',  uk: 'Чудово',      en: 'Great',    subUk: 'Максимум енергії',    subEn: 'Peak energy',       pleasant: 9.5, sparkles: true }
+};
+export const MOOD_ENERGY_MAP = { low: 2.5, medium: 5.5, high: 8.5 };
 
 export const ANTIPYRETICS = [
   { nameUk: 'Ібупрофен',   nameEn: 'Ibuprofen',   dose: '400 мг' },
   { nameUk: 'Парацетамол', nameEn: 'Paracetamol', dose: '500 мг' },
   { nameUk: 'Німесил',     nameEn: 'Nimesulide',  dose: '100 мг' }
 ];
+
+const DEFAULT_MOOD_TRIGGER_IDS = ['sleep', 'work', 'walk', 'sport', 'social', 'stress'];
+
+export function createDefaultEntrySettings() {
+  return {
+    water: {
+      presets: [50, 150, 250],
+      drinks: DRINK_TYPES.map(d => ({ ...d }))
+    },
+    diuresis: {
+      presets: [50, 150, 250]
+    },
+    food: {
+      kcalPresets: [0, 200, 450, 750, 1150],
+      plateLimit: 1000
+    },
+    stool: {
+      colors: STOOL_COLORS.map(c => c.id),
+      tags: STOOL_TAGS.map(t => ({ ...t })),
+      tagsCustomized: false
+    },
+    temp: {
+      presets: [36.6, 37.5, 38.5],
+      symptoms: TEMP_SYMPTOMS.map(s => ({ ...s })),
+      antipyretics: ANTIPYRETICS.map(a => ({ ...a }))
+    },
+    bp: {
+      presets: [
+        { s: 100, d: 65, p: 66 },
+        { s: 120, d: 80, p: 72 },
+        { s: 145, d: 95, p: 84 }
+      ]
+    },
+    weight: {
+      presets: []
+    },
+    spo2: {
+      presets: [92, 96, 98]
+    },
+    mood: {
+      triggers: DEFAULT_MOOD_TRIGGER_IDS
+        .map(id => MOOD_TRIGGERS.find(t => t.id === id))
+        .filter(Boolean)
+        .map(t => ({ ...t }))
+    }
+  };
+}

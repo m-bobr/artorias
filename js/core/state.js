@@ -1,5 +1,5 @@
 // Reactive runtime state, UI state, guest-link bootstrap & dashboard layout persistence
-import { CATEGORIES, VERSIONS, DASH_KEY, DASH_DEFAULT } from './constants.js';
+import { CATEGORIES, VERSIONS, DASH_KEY, DASH_DEFAULT, createDefaultEntrySettings } from './constants.js';
 import { safeStr, clampNum, decodeBase64Utf8, todayStr, nowTimeStr } from './clinical.js';
 import { loadState, saveState as storageSaveState, createSnapshot as storageCreateSnapshot, defaultState, sanitizeEntry, sanitizeShare, isShareExpired } from './storage.js';
 
@@ -39,8 +39,10 @@ try {
 } catch (_) {}
 
 export const ui = {
-  tab: initialGuestShare ? 'calendar' : 'dashboard', // 'dashboard' | 'widget' | 'day' | 'calendar' | 'analytics' | 'profile'
+  tab: initialGuestShare ? 'calendar' : 'dashboard', // 'dashboard' | 'widget' | 'add' | 'day' | 'calendar' | 'analytics' | 'profile' | 'settings' | 'advancedSettings' | 'achievements'
   widgetCat: null,
+  advSettingsSection: null,
+  advSettingsReturnTab: 'settings',
   calView: 'month', // 'day' | 'week' | 'month' | 'year'
   selectedDate: todayStr(),
   cursorDate: todayStr(),
@@ -61,17 +63,24 @@ export const ui = {
   foodApiResults: [],
   foodApiStatus: 'idle', // 'idle' | 'loading' | 'ok' | 'offline'
   selectedFood: null,
-  foodGrams: 180,
+  foodGrams: 250,
+  foodPer100: { kcal: 180, p: 10.4, f: 5.6, c: 20, fiber: 3.2 },
   foodMealSlot: 'breakfast',
   foodBarcode: '',
+  foodKcal: 450,
+  foodProtein: 26,
+  foodCarbs: 50,
+  foodFiber: 8,
+  foodFat: 14,
+  foodShowSearch: false,
   // Quick Add Water state
-  waterMl: 250,
+  waterMl: 150,
   waterDrink: 'water',
   waterLogKcal: false,
   // Quick Add Diuresis state
-  diuresisMl: 250,
-  diuresisColor: 'pale',
-  widgetDiuresisColor: 'pale',
+  diuresisMl: 150,
+  diuresisColor: 'clear_yellow',
+  widgetDiuresisColor: 'clear_yellow',
   diuresisTags: [],
   // Quick Add Temp state
   tempC: 36.6,
@@ -93,6 +102,9 @@ export const ui = {
   // Quick Add Stool state
   stoolBristol: 4,
   stoolAmount: 'medium',
+  stoolColor: 'brown',
+  stoolDiscomfort: false,
+  stoolCountDelta: 0,
   stoolTags: [],
   // Quick Add Weight state
   weightKg: 72.0,
@@ -100,6 +112,8 @@ export const ui = {
   // Quick Add Mood state
   moodEnergy: 6.5,
   moodPleasant: 7.5,
+  moodLevel: 4,
+  moodEnergyLevel: 'medium',
   moodTriggers: [],
   // Shared QA fields
   qaTime: nowTimeStr(),
@@ -124,6 +138,13 @@ export const getActiveCategories = () => {
   const r = versionRank(store.state.activeVersion);
   return CATEGORIES.filter(c => r >= c.minRank);
 };
+
+export function getEntrySettings() {
+  if (!store.state.entrySettings || typeof store.state.entrySettings !== 'object') {
+    store.state.entrySettings = createDefaultEntrySettings();
+  }
+  return store.state.entrySettings;
+}
 
 export function persistState() {
   storageSaveState(store.state, Boolean(ui.guestShare || ui.guestShareExpired));

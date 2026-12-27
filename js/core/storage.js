@@ -4,8 +4,8 @@ import {
   LEGACY_STORAGE_KEY, LEGACY_SNAPSHOTS_KEYS, LEGACY_THEME_KEY,
   SCHEMA_VERSION, CATEGORIES, VERSIONS,
   VALID_CAT_IDS, VALID_VER_IDS, DATE_RE, TIME_RE,
-  DRINK_TYPES, DIURESIS_COLORS, MEAL_SLOTS, TEMP_METHODS,
-  WEIGHT_MIN_KG, WEIGHT_MAX_KG
+  DRINK_TYPES, DIURESIS_COLORS, LEGACY_DIURESIS_MAP, STOOL_COLORS, MEAL_SLOTS, TEMP_METHODS,
+  WEIGHT_MIN_KG, WEIGHT_MAX_KG, createDefaultEntrySettings
 } from './constants.js';
 import { todayStr, addDays, uid, safeStr, clampNum } from './clinical.js';
 
@@ -169,6 +169,7 @@ export function defaultState() {
     },
     entries: createDemoEntries(),
     customFoods: [],
+    entrySettings: createDefaultEntrySettings(),
     shares: [
       {
         id: 'sh_doc',
@@ -222,13 +223,14 @@ export function sanitizeEntry(raw) {
     const ml = clampNum(raw.ml, 1, 5000, 250);
     base.ml = ml;
     base.effectiveMl = clampNum(raw.effectiveMl ?? ml, 0, 5000, ml);
-    base.drinkType = DRINK_TYPES.some(d => d.id === raw.drinkType) ? raw.drinkType : 'water';
+    base.drinkType = safeStr(raw.drinkType, 48) || 'water';
     base.hydrationFactor = clampNum(raw.hydrationFactor, 0.1, 1.5, 1);
     base.caffeineMg = clampNum(raw.caffeineMg, 0, 2000, 0);
     base.drinkKcal = clampNum(raw.drinkKcal, 0, 5000, 0);
   } else if (cat === 'diuresis') {
     base.ml = clampNum(raw.ml, 1, 5000, 250);
-    base.diuresisColor = DIURESIS_COLORS.some(c => c.id === raw.diuresisColor) ? raw.diuresisColor : 'pale';
+    const mappedColor = LEGACY_DIURESIS_MAP[raw.diuresisColor] || raw.diuresisColor;
+    base.diuresisColor = DIURESIS_COLORS.some(c => c.id === mappedColor) ? mappedColor : 'clear_yellow';
     base.diuresisTags = Array.isArray(raw.diuresisTags)
       ? raw.diuresisTags.map(t => safeStr(t, 40)).filter(Boolean).slice(0, 10)
       : [];
@@ -260,6 +262,7 @@ export function sanitizeEntry(raw) {
   } else if (cat === 'stool') {
     base.bristol = Math.round(clampNum(raw.bristol, 1, 7, 4));
     base.stoolAmount = ['small', 'medium', 'large'].includes(raw.stoolAmount) ? raw.stoolAmount : 'medium';
+    base.stoolColor = STOOL_COLORS.some(c => c.id === raw.stoolColor) ? raw.stoolColor : 'brown';
     base.stoolTags = Array.isArray(raw.stoolTags)
       ? raw.stoolTags.map(t => safeStr(t, 40)).filter(Boolean).slice(0, 10)
       : [];
@@ -320,6 +323,136 @@ export function sanitizeShare(raw) {
   };
 }
 
+export function sanitizeEntrySettings(raw) {
+  const def = createDefaultEntrySettings();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return def;
+
+  const numList = (arr, min, max, roundFn, fallback, minLen = 1, maxLen = 8) => {
+    if (!Array.isArray(arr)) return fallback;
+    const out = arr
+      .map(v => Number(v))
+      .filter(n => Number.isFinite(n))
+      .map(n => roundFn(Math.max(min, Math.min(max, n))))
+      .slice(0, maxLen);
+    return out.length >= minLen ? out : fallback;
+  };
+
+  const labelList = (arr, fallback, minLen = 0, maxLen = 12) => {
+    if (!Array.isArray(arr)) return fallback;
+    const out = arr
+      .filter(x => x && typeof x === 'object')
+      .map(x => {
+        const uk = safeStr(String(x.uk || x.en || '').trim(), 48);
+        const en = safeStr(String(x.en || x.uk || '').trim(), 48);
+        const id = safeStr(String(x.id || '').trim(), 48);
+        if (!uk && !en) return null;
+        return { id: id || ('c_' + uid()), uk: uk || en, en: en || uk };
+      })
+      .filter(Boolean)
+      .slice(0, maxLen);
+    return out.length >= minLen ? out : fallback;
+  };
+
+  const rawWater = raw.water && typeof raw.water === 'object' ? raw.water : {};
+  const drinks = Array.isArray(rawWater.drinks)
+    ? rawWater.drinks
+      .filter(d => d && typeof d === 'object')
+      .map(d => {
+        const uk = safeStr(String(d.uk || d.en || '').trim(), 40);
+        const en = safeStr(String(d.en || d.uk || '').trim(), 40);
+        if (!uk && !en) return null;
+        return {
+          id: safeStr(String(d.id || '').trim(), 48) || ('d_' + uid()),
+          factor: Math.round(clampNum(d.factor, 0.1, 1.5, 1) * 100) / 100,
+          cafPer100: Math.round(clampNum(d.cafPer100, 0, 500, 0)),
+          kcalPer100: Math.round(clampNum(d.kcalPer100, 0, 500, 0)),
+          uk: uk || en,
+          en: en || uk
+        };
+      })
+      .filter(Boolean)
+      .slice(0, 12)
+    : def.water.drinks;
+
+  const rawDiu = raw.diuresis && typeof raw.diuresis === 'object' ? raw.diuresis : {};
+  const rawFood = raw.food && typeof raw.food === 'object' ? raw.food : {};
+  const rawStool = raw.stool && typeof raw.stool === 'object' ? raw.stool : {};
+  const validStoolColors = new Set(STOOL_COLORS.map(c => c.id));
+  const stoolColors = Array.isArray(rawStool.colors)
+    ? rawStool.colors.map(String).filter(id => validStoolColors.has(id)).slice(0, 8)
+    : def.stool.colors;
+
+  const rawTemp = raw.temp && typeof raw.temp === 'object' ? raw.temp : {};
+  const antipyretics = Array.isArray(rawTemp.antipyretics)
+    ? rawTemp.antipyretics
+      .filter(a => a && typeof a === 'object')
+      .map(a => {
+        const nameUk = safeStr(String(a.nameUk || a.nameEn || '').trim(), 48);
+        const nameEn = safeStr(String(a.nameEn || a.nameUk || '').trim(), 48);
+        const dose = safeStr(String(a.dose || '').trim(), 24);
+        if (!nameUk && !nameEn) return null;
+        return { nameUk: nameUk || nameEn, nameEn: nameEn || nameUk, dose };
+      })
+      .filter(Boolean)
+      .slice(0, 8)
+    : def.temp.antipyretics;
+
+  const rawBp = raw.bp && typeof raw.bp === 'object' ? raw.bp : {};
+  const bpPresets = Array.isArray(rawBp.presets)
+    ? rawBp.presets
+      .filter(p => p && typeof p === 'object')
+      .map(p => {
+        const s = Math.round(clampNum(p.s, 50, 260, 120));
+        const d = Math.round(clampNum(p.d, 30, Math.min(180, s - 1), Math.min(80, s - 1)));
+        const pulse = Math.round(clampNum(p.p, 30, 220, 72));
+        return { s, d, p: pulse };
+      })
+      .slice(0, 8)
+    : def.bp.presets;
+
+  const rawWeight = raw.weight && typeof raw.weight === 'object' ? raw.weight : {};
+  const rawSpo2 = raw.spo2 && typeof raw.spo2 === 'object' ? raw.spo2 : {};
+  const rawMood = raw.mood && typeof raw.mood === 'object' ? raw.mood : {};
+
+  return {
+    water: {
+      presets: numList(rawWater.presets, 10, 2000, v => Math.round(v), def.water.presets, 1, 8),
+      drinks: drinks.length >= 1 ? drinks : def.water.drinks
+    },
+    diuresis: {
+      presets: numList(rawDiu.presets, 10, 2000, v => Math.round(v), def.diuresis.presets, 1, 8)
+    },
+    food: {
+      kcalPresets: numList(rawFood.kcalPresets, 0, 5000, v => Math.round(v), def.food.kcalPresets, 1, 8),
+      plateLimit: Math.round(clampNum(rawFood.plateLimit, 100, 5000, def.food.plateLimit))
+    },
+    stool: {
+      colors: stoolColors.length >= 1 ? [...new Set(stoolColors)] : def.stool.colors,
+      tags: (!Array.isArray(rawStool.tags) || (rawStool.tags.length === 0 && !rawStool.tagsCustomized))
+        ? def.stool.tags
+        : labelList(rawStool.tags, def.stool.tags, 0, 10),
+      tagsCustomized: Boolean(rawStool.tagsCustomized)
+    },
+    temp: {
+      presets: numList(rawTemp.presets, 34, 43, v => Math.round(v * 10) / 10, def.temp.presets, 1, 8),
+      symptoms: labelList(rawTemp.symptoms, def.temp.symptoms, 0, 12),
+      antipyretics: antipyretics.length >= 0 ? antipyretics : def.temp.antipyretics
+    },
+    bp: {
+      presets: bpPresets.length >= 1 ? bpPresets : def.bp.presets
+    },
+    weight: {
+      presets: numList(rawWeight.presets, WEIGHT_MIN_KG, WEIGHT_MAX_KG, v => Math.round(v * 10) / 10, def.weight.presets, 0, 8)
+    },
+    spo2: {
+      presets: numList(rawSpo2.presets, 50, 100, v => Math.round(v), def.spo2.presets, 1, 8)
+    },
+    mood: {
+      triggers: labelList(rawMood.triggers, def.mood.triggers, 0, 12)
+    }
+  };
+}
+
 export function sanitizeStatePayload(parsed, strict = false) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
   if (!Array.isArray(parsed.entries)) return null;
@@ -357,6 +490,7 @@ export function sanitizeStatePayload(parsed, strict = false) {
     profile: cleanProfile,
     entries,
     customFoods,
+    entrySettings: sanitizeEntrySettings(parsed.entrySettings),
     shares
   };
 }
