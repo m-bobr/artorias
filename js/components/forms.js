@@ -83,6 +83,449 @@ function renderCustomizeLink(cat, color) {
   return `<button type="button" data-action="open-advanced-settings" data-cat="${cat}" class="inline-flex items-center gap-0.5 font-semibold cursor-pointer hover:underline shrink-0" style="color:${color}">${tr('customizeBtn')} ›</button>`;
 }
 
+function isV32CompactFooterCat(cat) {
+  return cat === 'water' || cat === 'diuresis' || cat === 'stool' || cat === 'temp';
+}
+
+function renderGearCustomizePill(cat, color) {
+  return `<button type="button" data-action="open-advanced-settings" data-cat="${cat}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] text-[10.5px] font-bold hover:opacity-85 active:scale-95 transition-all shrink-0 cursor-pointer" style="color:${color}" aria-label="${tr('customizeBtn')}">
+    <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+    ${tr('customizeBtn')}
+  </button>`;
+}
+
+function renderSpillPuddleSvg(overflowMl, dailyGoal, topHex, botHex, waveHex, gradId) {
+  if (overflowMl <= 0) return '';
+  const spillRatio = Math.min(1, overflowMl / Math.max(250, dailyGoal * 0.4));
+  const spillY = 294 - spillRatio * 64;
+  return `<svg id="spill-stage-svg" class="absolute inset-0 w-full h-full pointer-events-none z-0 transition-opacity duration-300" style="opacity:1" viewBox="0 0 340 320" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${topHex}" stop-opacity="0.42"/>
+        <stop offset="100%" stop-color="${botHex}" stop-opacity="0.72"/>
+      </linearGradient>
+    </defs>
+    <g id="spill-puddle-group" transform="rotate(0.00 170 ${spillY.toFixed(1)})">
+      <rect id="spill-rect" x="-60" y="${spillY.toFixed(1)}" width="460" height="140" fill="url(#${gradId})" style="transition: y 0.35s cubic-bezier(0.22, 1, 0.36, 1)"/>
+      <g id="spill-wave" transform="translate(0, ${spillY.toFixed(1)})">
+        <path d="M-60 0 Q-15 -6 30 0 T120 0 T210 0 T300 0 T390 0 T460 0 L460 16 L-60 16 Z" fill="${waveHex}" fill-opacity="0.5"/>
+        <ellipse cx="122" cy="4" rx="14" ry="2.2" fill="${waveHex}" fill-opacity="0.38"/>
+        <ellipse cx="218" cy="5" rx="12" ry="2" fill="${waveHex}" fill-opacity="0.32"/>
+      </g>
+    </g>
+  </svg>`;
+}
+
+function resolveDrinkTheme(drinkId, esDrinks) {
+  const base = DRINK_TYPES.find(d => d.id === drinkId);
+  const custom = (esDrinks || []).find(d => d.id === drinkId);
+  const src = base || custom;
+  return {
+    topHex: src?.topHex || '#9c97d1',
+    botHex: src?.botHex || '#6d67b8',
+    waveHex: src?.waveHex || '#e0defa'
+  };
+}
+
+function renderCompactTimeSaveBar(uk, isEdit, cancelAction = '') {
+  return `
+    <div class="flex items-center gap-2 shrink-0">
+      <label class="min-h-[44px] px-3 py-2 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs font-bold tabular-nums inline-flex items-center gap-1.5 shrink-0 cursor-pointer">
+        <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 7v5l3 2"/></svg>
+        <input id="qa-time" type="time" value="${esc(ui.qaTime)}" class="bg-transparent text-xs font-bold tabular-nums focus:outline-none w-[62px]" aria-label="${uk ? 'Час' : 'Time'}" />
+      </label>
+      ${isEdit && cancelAction ? `<button type="button" data-action="${cancelAction}" class="min-h-[44px] px-3.5 py-2 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs font-semibold cursor-pointer shrink-0">${tr('cancel')}</button>` : ''}
+      <button type="button" data-action="save-qa" class="flex-1 min-w-0 min-h-[44px] py-2 rounded-full text-sm font-extrabold hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer" style="background:var(--ed-matcha);color:#1c1c1e">${tr('save')}</button>
+    </div>`;
+}
+
+function renderDailyGoalBar({ savedMl, addMl, dailyGoal, baseColor, draftColor }) {
+  const overflowMl = Math.max(0, savedMl + addMl - dailyGoal);
+  const isOverflow = overflowMl > 0;
+  const total = Math.max(0, savedMl + addMl);
+  const basePct = Math.min(100, (savedMl / dailyGoal) * 100);
+  const draftPct = Math.max(0, Math.min(100 - basePct, (addMl / dailyGoal) * 100));
+  const baseRound = Math.round((savedMl / dailyGoal) * 100);
+  const totalRound = Math.round((total / dailyGoal) * 100);
+  const normW = isOverflow ? (dailyGoal / total) * 100 : basePct;
+  const excessW = isOverflow ? (overflowMl / total) * 100 : draftPct;
+  const pctHtml = isOverflow
+    ? (addMl > 0 ? `<span style="color:${baseColor}">${baseRound}%</span> → <span class="text-[#ef4444] font-extrabold">${totalRound}%</span>` : `<span class="text-[#ef4444] font-extrabold">${totalRound}%</span>`)
+    : (addMl > 0 ? `<span style="color:${baseColor}">${baseRound}%</span> <span class="text-[#b8cc72]">→ ${totalRound}%</span>` : `<span style="color:${baseColor}">${baseRound}%</span>`);
+
+  return `
+    <div id="qa-v32-progress" class="relative z-10 space-y-1 shrink-0">
+      <div class="flex items-center justify-between text-[10.5px] tabular-nums gap-2">
+        <span class="text-[var(--muted-foreground)] font-medium truncate">${tr('dailyGoalLabel')}: <strong style="color:${isOverflow ? '#f87171' : 'var(--foreground)'}">${savedMl}</strong>${addMl > 0 ? `<span class="font-bold" style="color:${isOverflow ? '#ef4444' : draftColor}"> +${addMl}</span>` : ''} / ${dailyGoal} ${tr('ml')}</span>
+        <span class="font-bold shrink-0">${pctHtml}</span>
+      </div>
+      <div class="h-1.5 w-full rounded-full bg-[var(--card)] overflow-hidden flex transition-all ${isOverflow ? 'progress-overflow-glow' : ''}">
+        <div class="h-full transition-all duration-300" style="width:${normW.toFixed(2)}%;background:${baseColor}"></div>
+        <div class="h-full transition-all duration-300" style="width:${excessW.toFixed(2)}%;background:${isOverflow ? '#ef4444' : '#b8cc72'}"></div>
+      </div>
+    </div>`;
+}
+
+export function renderQaHeroStage(cat) {
+  const uk = store.state.lang === 'uk';
+  const es = getEntrySettings();
+  const daySt = getDayStats(ui.selectedDate);
+  const byCat = daySt.byCat || {};
+
+  if (cat === 'water') {
+    const savedEntries = (byCat.water || []).filter(e => e.id !== ui.editingId);
+    const savedMl = savedEntries.reduce((s, e) => s + (Number(e.ml) || 0), 0);
+    const addMl = Math.max(0, Math.round(Number(ui.waterMl) || 0));
+    const displayMl = savedMl + addMl;
+    const dailyGoal = Math.max(50, Math.round(Number(store.state.profile.waterGoal) || 2100));
+    const overflowMl = Math.max(0, displayMl - dailyGoal);
+    const isOverflow = overflowMl > 0;
+    const drinkTheme = resolveDrinkTheme(ui.waterDrink, es.water.drinks);
+    const mood = displayMl <= 0
+      ? { txt: uk ? 'Хочу води...' : 'Thirsty...', bg: 'rgba(156,151,209,0.14)', bd: 'rgba(156,151,209,0.35)', dot: '#9c97d1' }
+      : isOverflow
+      ? { txt: `${tr('overflowLabel')} +${overflowMl} ${tr('ml')}`, bg: 'rgba(239,68,68,0.18)', bd: 'rgba(239,68,68,0.55)', dot: '#ef4444' }
+      : displayMl <= dailyGoal * 0.35
+      ? { txt: uk ? 'Початок є!' : 'Good start!', bg: 'rgba(14,165,233,0.14)', bd: 'rgba(14,165,233,0.35)', dot: '#38bdf8' }
+      : displayMl < dailyGoal
+      ? { txt: uk ? 'Чудово!' : 'Great!', bg: 'rgba(14,165,233,0.14)', bd: 'rgba(14,165,233,0.35)', dot: '#38bdf8' }
+      : { txt: tr('goalReachedLabel'), bg: 'rgba(184,204,114,0.18)', bd: 'rgba(184,204,114,0.45)', dot: '#b8cc72' };
+    return `
+      ${renderSpillPuddleSvg(overflowMl, dailyGoal, drinkTheme.topHex, drinkTheme.botHex, drinkTheme.waveHex, 'spill-grad-w')}
+      <div class="relative z-10 flex items-start justify-between gap-1.5 shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10.5px] font-semibold text-[var(--muted-foreground)] shrink-0">${savedMl > 0 ? (uk ? 'Сьогодні випито' : 'Logged today') : (uk ? 'У стакані зараз' : 'In the cup now')}</span>
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[9.5px] font-bold shrink-0" style="background:${mood.bg};border-color:${mood.bd};color:var(--foreground)">
+              <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${mood.dot}"></span>
+              <span>${mood.txt}</span>
+            </span>
+          </div>
+          <div class="flex items-baseline gap-1 mt-0.5">
+            <span id="qa-v32-vol" class="text-3xl font-extrabold tabular-nums tracking-tight leading-none" style="color:${isOverflow ? '#ef4444' : displayMl <= 0 ? 'var(--muted-foreground)' : 'var(--foreground)'}">${displayMl}</span>
+            <span class="text-xs font-bold" style="color:${isOverflow ? '#f87171' : displayMl <= 0 ? 'var(--muted-foreground)' : '#38bdf8'}">${tr('ml')}</span>
+            ${addMl > 0 ? `<button type="button" data-action="qa-water-reset" aria-label="${uk ? 'Скинути' : 'Reset'}" class="ml-1 w-6 h-6 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold inline-flex items-center justify-center cursor-pointer hover:opacity-80">↺</button>` : ''}
+          </div>
+        </div>
+        ${renderGearCustomizePill('water', '#38bdf8')}
+      </div>
+      <div class="relative z-10 flex-1 min-h-0 flex items-center justify-center">
+        ${renderWaterCharacterSvg(displayMl, tr('ml'), dailyGoal, drinkTheme)}
+      </div>
+      ${renderDailyGoalBar({ savedMl, addMl, dailyGoal, baseColor: '#0ea5e9', draftColor: '#7dd3fc' })}`;
+  }
+
+  if (cat === 'diuresis') {
+    const savedEntries = (byCat.diuresis || []).filter(e => e.id !== ui.editingId);
+    const savedMl = savedEntries.reduce((s, e) => s + (Number(e.ml) || 0), 0);
+    const addMl = Math.max(0, Math.round(Number(ui.diuresisMl) || 0));
+    const displayMl = savedMl + addMl;
+    const dailyGoal = Math.max(50, Math.round(Number(store.state.profile.diuresisGoal) || 1500));
+    const overflowMl = Math.max(0, displayMl - dailyGoal);
+    const isOverflow = overflowMl > 0;
+    const lastSaved = savedEntries[savedEntries.length - 1] || null;
+    const normColor = addMl > 0
+      ? normalizeDiuresisColor(ui.diuresisColor)
+      : (lastSaved ? normalizeDiuresisColor(lastSaved.diuresisColor) : normalizeDiuresisColor(ui.diuresisColor));
+    const colObj = DIURESIS_COLORS.find(c => c.id === normColor) || DIURESIS_COLORS[2];
+    const mood = displayMl <= 0
+      ? { txt: uk ? 'Очікую замір...' : 'Waiting...', bg: 'rgba(156,151,209,0.14)', bd: 'rgba(156,151,209,0.35)', dot: '#9c97d1' }
+      : isOverflow
+      ? { txt: `${tr('overflowLabel')} +${overflowMl} ${tr('ml')}`, bg: 'rgba(239,68,68,0.18)', bd: 'rgba(239,68,68,0.55)', dot: '#ef4444' }
+      : colObj.alert
+      ? { txt: uk ? 'Варто випити води' : 'Drink more water', bg: 'rgba(249,115,22,0.16)', bd: 'rgba(249,115,22,0.45)', dot: colObj.swatch }
+      : displayMl <= dailyGoal * 0.35
+      ? { txt: uk ? 'Невелика порція' : 'Small volume', bg: 'rgba(109,103,184,0.18)', bd: 'rgba(156,151,209,0.40)', dot: colObj.swatch }
+      : displayMl < dailyGoal
+      ? { txt: uk ? 'Норма гідратації' : 'Normal hydration', bg: 'rgba(109,103,184,0.18)', bd: 'rgba(156,151,209,0.40)', dot: colObj.swatch }
+      : { txt: tr('goalReachedLabel'), bg: 'rgba(184,204,114,0.18)', bd: 'rgba(184,204,114,0.45)', dot: '#b8cc72' };
+    return `
+      ${renderSpillPuddleSvg(overflowMl, dailyGoal, colObj.swatch, colObj.botHex || colObj.swatch, colObj.waveHex || '#fef9c3', 'spill-grad-d')}
+      <div class="relative z-10 flex items-start justify-between gap-1.5 shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10.5px] font-semibold text-[var(--muted-foreground)] shrink-0">${savedMl > 0 ? (uk ? 'Сьогодні всього' : 'Logged today') : (uk ? 'У стакані зараз' : 'In the bag now')}</span>
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[9.5px] font-bold shrink-0" style="background:${mood.bg};border-color:${mood.bd};color:var(--foreground)">
+              <span class="w-1.5 h-1.5 rounded-full shrink-0 border border-black/15" style="background:${mood.dot}"></span>
+              <span>${mood.txt}</span>
+            </span>
+          </div>
+          <div class="flex items-baseline gap-1 mt-0.5">
+            <span id="qa-v32-vol" class="text-3xl font-extrabold tabular-nums tracking-tight leading-none" style="color:${isOverflow ? '#ef4444' : displayMl <= 0 ? 'var(--muted-foreground)' : 'var(--foreground)'}">${displayMl}</span>
+            <span class="text-xs font-bold" style="color:${isOverflow ? '#f87171' : displayMl <= 0 ? 'var(--muted-foreground)' : '#9c97d1'}">${tr('ml')}</span>
+            ${addMl > 0 ? `<button type="button" data-action="qa-diuresis-reset" aria-label="${uk ? 'Скинути' : 'Reset'}" class="ml-1 w-6 h-6 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold inline-flex items-center justify-center cursor-pointer hover:opacity-80">↺</button>` : ''}
+          </div>
+        </div>
+        ${renderGearCustomizePill('diuresis', '#9c97d1')}
+      </div>
+      <div class="relative z-10 flex-1 min-h-0 flex items-center justify-center">
+        ${renderDiuresisCharacterSvg(displayMl, colObj, displayMl > 0 && colObj.alert, tr('ml'), dailyGoal)}
+      </div>
+      ${renderDailyGoalBar({ savedMl, addMl, dailyGoal, baseColor: '#9c97d1', draftColor: '#b8cc72' })}`;
+  }
+
+  if (cat === 'stool') {
+    const savedEntries = (byCat.stool || []).filter(e => e.id !== ui.editingId);
+    const lastSaved = savedEntries[savedEntries.length - 1] || null;
+    const hasDraft = ui.stoolBristol !== null && ui.stoolBristol !== undefined;
+    const isEmpty = !hasDraft && savedEntries.length === 0;
+    const bt = hasDraft
+      ? Math.max(1, Math.min(7, Number(ui.stoolBristol) || 4))
+      : (lastSaved ? Math.max(1, Math.min(7, Number(lastSaved.bristol) || 4)) : 4);
+    const colId = hasDraft ? ui.stoolColor : (lastSaved?.stoolColor || ui.stoolColor);
+    const displayCount = isEmpty
+      ? 0
+      : Math.max(1, Math.min(9, savedEntries.length + (hasDraft ? 1 : 0)));
+    const cls = classifyBristol(bt);
+    const sc = STOOL_COLORS.find(c => c.id === colId) || STOOL_COLORS[0];
+    const moodPill = isEmpty
+      ? { txt: uk ? 'Ще немає записів' : 'No entries yet', bg: 'rgba(154,154,163,0.14)', bd: 'rgba(154,154,163,0.32)', dot: '#9a9aa3' }
+      : sc.alert
+      ? { txt: uk ? 'Зверніть увагу!' : 'Check color!', bg: 'rgba(239,68,68,0.16)', bd: 'rgba(239,68,68,0.42)', dot: '#ef4444' }
+      : { txt: uk ? (cls.moodUk || cls.zoneUk) : (cls.moodEn || cls.zoneEn), bg: cls.pillBg || `${cls.color}22`, bd: cls.pillBorder || `${cls.color}66`, dot: cls.color };
+    return `
+      <div class="w-full flex items-start justify-between gap-1.5 shrink-0">
+        <div class="min-w-0 flex flex-col">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10.5px] font-semibold text-[var(--muted-foreground)] leading-tight shrink-0">${uk ? 'Записів сьогодні' : 'Entries today'}</span>
+            <div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[9.5px] font-bold whitespace-nowrap shrink-0" style="background:${moodPill.bg};border-color:${moodPill.bd};color:var(--foreground)">
+              <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${moodPill.dot}"></span>
+              <span>${moodPill.txt}</span>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-1 mt-0.5">
+            <span class="text-xl font-extrabold tabular-nums tracking-tight leading-none">${displayCount}</span>
+            ${!isEmpty ? `<span class="text-xs font-bold text-[#fbbf24] leading-none">· ${tr('stoolTypeShort')} <span class="tabular-nums">${bt}</span></span>` : ''}
+          </div>
+        </div>
+        ${renderGearCustomizePill('stool', '#fbbf24')}
+      </div>
+      <div class="flex-1 min-h-0 w-full flex items-center justify-center">
+        ${renderStoolCharacterSvg(displayCount, bt, sc.swatch, sc.wave, !isEmpty && sc.alert)}
+      </div>`;
+  }
+
+  if (cat === 'temp') {
+    const savedEntries = (byCat.temp || []).filter(e => e.id !== ui.editingId);
+    const lastSaved = savedEntries[savedEntries.length - 1] || null;
+    const hasDraft = ui.tempC !== null && ui.tempC !== undefined && ui.tempC !== '';
+    const t = hasDraft
+      ? Math.round(Number(ui.tempC) * 10) / 10
+      : (lastSaved ? Math.round(Number(lastSaved.tempC) * 10) / 10 : null);
+    const isEmpty = t === null;
+    const theme = isEmpty
+      ? { color: '#9a9aa3', pillBg: 'rgba(154,154,163,0.14)', pillBorder: 'rgba(154,154,163,0.32)', label: uk ? 'Ще немає записів' : 'No entries yet' }
+      : t < 36.0 ? { color: '#38bdf8', pillBg: 'rgba(56,189,248,0.14)', pillBorder: 'rgba(56,189,248,0.38)', label: uk ? 'Знижена' : 'Low' }
+      : t <= 37.1 ? { color: '#b8cc72', pillBg: 'rgba(184,204,114,0.14)', pillBorder: 'rgba(184,204,114,0.38)', label: tr('tempStates').normal }
+      : t < 38.0 ? { color: '#fbbf24', pillBg: 'rgba(251,191,36,0.14)', pillBorder: 'rgba(251,191,36,0.38)', label: tr('tempStates').fever }
+      : { color: '#ef4444', pillBg: 'rgba(239,68,68,0.16)', pillBorder: 'rgba(239,68,68,0.42)', label: tr('tempStates').highFever };
+    return `
+      <div class="w-full flex items-start justify-between gap-1.5 shrink-0">
+        <div class="min-w-0 flex flex-col">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10.5px] font-semibold text-[var(--muted-foreground)] leading-tight shrink-0">${!hasDraft && lastSaved ? `${uk ? 'Останній сьогодні' : 'Latest today'} · ${esc(lastSaved.time)}` : (uk ? 'Температура тіла' : 'Body temperature')}</span>
+            <div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[9.5px] font-bold transition-colors whitespace-nowrap shrink-0" style="background:${theme.pillBg};border-color:${theme.pillBorder};color:var(--foreground)">
+              <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${theme.color}"></span>
+              <span>${theme.label}</span>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-1 mt-0.5">
+            <span id="qa-v32-vol" class="text-2xl font-extrabold tabular-nums tracking-tight leading-none" style="color:${isEmpty ? 'var(--muted-foreground)' : 'var(--foreground)'}">${isEmpty ? '—' : t.toFixed(1)}</span>
+            <span class="text-xs font-bold leading-none transition-colors" style="color:${theme.color}">°C</span>
+          </div>
+        </div>
+        ${renderGearCustomizePill('temp', '#b8cc72')}
+      </div>
+      <div class="flex-1 min-h-0 w-full flex items-center justify-center">
+        ${renderTempCharacterSvg(t)}
+      </div>`;
+  }
+
+  if (cat === 'bp') {
+    const savedEntries = (byCat.bp || []).filter(e => e.id !== ui.editingId);
+    const lastSaved = savedEntries[savedEntries.length - 1] || null;
+    const hasDraft = ui.bpSys !== null && ui.bpSys !== undefined && ui.bpSys !== '';
+    const s = hasDraft ? Number(ui.bpSys) : (lastSaved ? Number(lastSaved.sys) : null);
+    const d = hasDraft ? (Number(ui.bpDia) || 80) : (lastSaved ? Number(lastSaved.dia) : null);
+    const p = hasDraft
+      ? ((ui.bpPulse !== null && ui.bpPulse !== undefined && ui.bpPulse !== '') ? Number(ui.bpPulse) : null)
+      : (lastSaved ? (Number(lastSaved.pulse) || null) : null);
+    const isEmpty = s === null;
+    const cls = isEmpty ? null : classifyBP(s, d);
+    const color = isEmpty ? '#9a9aa3' : (s < 100 || d < 60) ? '#38bdf8' : (s >= 140 || d >= 90) ? '#ef4444' : (s >= 130 || d >= 85) ? '#fbbf24' : '#b8cc72';
+    const label = isEmpty ? (uk ? 'Введіть тиск' : 'Enter BP') : (s < 100 || d < 60) ? (uk ? 'Знижений' : 'Low') : tr('bpZones')[cls.key];
+    return `
+      ${renderBpCharacterSvg(s, d)}
+      <div class="flex-1 min-w-0 flex flex-col items-start gap-2 pr-1">
+        <div>
+          <div class="text-[11px] font-medium text-[var(--muted-foreground)]">${!hasDraft && lastSaved ? `${uk ? 'Останній сьогодні' : 'Latest today'} · ${esc(lastSaved.time)}` : (uk ? 'Артеріальний тиск' : 'Blood pressure')}</div>
+          <div class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none mt-0.5">${isEmpty ? '—/—' : `${s}/${d}`}</div>
+          <div class="text-[11px] font-semibold mt-0.5 tabular-nums" style="color:${color}">${isEmpty ? (uk ? 'мм рт.ст.' : 'mmHg') : `${uk ? 'мм рт.ст. · Пульс' : 'mmHg · Pulse'} ${p ?? '—'}`}</div>
+        </div>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:${color}22;border-color:${color}66">
+          <i class="w-2 h-2 rounded-full" style="background:${color}"></i>
+          <span>${label}</span>
+        </span>
+        <button type="button" data-action="qa-bp-preset" data-sys="120" data-dia="80" data-pulse="72" class="px-3 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold tabular-nums cursor-pointer">120/80</button>
+      </div>`;
+  }
+
+  if (cat === 'weight') {
+    const tgt = Math.round(clampNum(store.state.profile.weightGoalKg ?? store.state.profile.weightKg, WEIGHT_MIN_KG, WEIGHT_MAX_KG, 70) * 10) / 10;
+    const savedEntries = (byCat.weight || []).filter(e => e.id !== ui.editingId);
+    const lastSaved = savedEntries[savedEntries.length - 1] || null;
+    const hasDraft = ui.weightKg !== null && ui.weightKg !== undefined && ui.weightKg !== '';
+    const w = hasDraft
+      ? Math.round(clampNum(ui.weightKg, WEIGHT_MIN_KG, WEIGHT_MAX_KG, tgt) * 10) / 10
+      : (lastSaved ? Math.round(Number(lastSaved.weightKg) * 10) / 10 : null);
+    const isEmpty = w === null;
+    const delta = isEmpty ? 0 : Math.round((w - tgt) * 10) / 10;
+    const deltaStr = delta === 0 ? (uk ? 'В цілі' : 'On target') : `${delta > 0 ? '+' : ''}${delta.toFixed(1)}`;
+    const color = isEmpty ? '#9a9aa3' : w < tgt - 10 ? '#38bdf8' : w >= tgt + 20 ? '#ef4444' : w >= tgt + 6 ? '#fbbf24' : '#b8cc72';
+    const label = isEmpty ? (uk ? 'Введіть вагу' : 'Enter weight') : w < tgt - 10 ? (uk ? 'Нижче цілі' : 'Below goal') : w >= tgt + 20 ? (uk ? 'Вище норми' : 'Above range') : w >= tgt + 6 ? (uk ? 'Вище цілі' : 'Above goal') : (uk ? 'Норма' : 'Normal');
+    return `
+      ${renderWeightCharacterSvg(w, tgt, tr('kgUnit'))}
+      <div class="flex-1 min-w-0 flex flex-col items-start gap-2 pr-1">
+        <div>
+          <div class="text-[11px] font-medium text-[var(--muted-foreground)]">${!hasDraft && lastSaved ? `${uk ? 'Останній сьогодні' : 'Latest today'} · ${esc(lastSaved.time)}` : (uk ? 'Вага тіла' : 'Body weight')}</div>
+          <div class="flex items-baseline gap-1 mt-0.5">
+            <span class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none">${isEmpty ? '—' : w.toFixed(1)}</span>
+            <span class="text-xs font-bold text-[var(--muted-foreground)]">${tr('kgUnit')}</span>
+          </div>
+          <div class="text-[11px] font-semibold mt-0.5 tabular-nums" style="color:${color}">${uk ? 'Ціль:' : 'Goal:'} ${tgt.toFixed(1)} ${tr('kgUnit')}${isEmpty ? '' : ` (${deltaStr})`}</div>
+        </div>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:${color}22;border-color:${color}66">
+          <i class="w-2 h-2 rounded-full" style="background:${color}"></i>
+          <span>${label}</span>
+        </span>
+        <button type="button" data-action="qa-weight-set" data-weight="${tgt}" class="px-3 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold tabular-nums cursor-pointer">${tgt.toFixed(1)} ${tr('kgUnit')}</button>
+      </div>`;
+  }
+
+  if (cat === 'spo2') {
+    const savedEntries = (byCat.spo2 || []).filter(e => e.id !== ui.editingId);
+    const lastSaved = savedEntries[savedEntries.length - 1] || null;
+    const hasDraft = ui.spo2Val !== null && ui.spo2Val !== undefined && ui.spo2Val !== '';
+    const v = hasDraft
+      ? Math.max(50, Math.min(100, Math.round(Number(ui.spo2Val))))
+      : (lastSaved ? Math.max(50, Math.min(100, Math.round(Number(lastSaved.spo2)))) : null);
+    const p = hasDraft
+      ? ((ui.spo2Pulse !== null && ui.spo2Pulse !== undefined && ui.spo2Pulse !== '') ? Math.max(30, Math.min(220, Math.round(Number(ui.spo2Pulse)))) : null)
+      : (lastSaved ? (Number(lastSaved.pulse) || null) : null);
+    const isEmpty = v === null;
+    const cls = isEmpty ? null : classifySpo2(v);
+    const color = isEmpty ? '#9a9aa3' : v < 91 ? '#ef4444' : v <= 94 ? '#fbbf24' : '#b8cc72';
+    const label = isEmpty ? (uk ? 'Введіть SpO₂' : 'Enter SpO₂') : v < 91 ? (uk ? 'Гіпоксія' : 'Low') : v <= 94 ? (uk ? 'Знижена' : 'Borderline') : tr('spo2Zones')[cls.key].replace(/\s*\(.+\)/, '');
+    return `
+      ${renderSpo2CharacterSvg(v)}
+      <div class="flex-1 min-w-0 flex flex-col items-start gap-2 pr-1">
+        <div>
+          <div class="text-[11px] font-medium text-[var(--muted-foreground)]">${!hasDraft && lastSaved ? `${uk ? 'Останній сьогодні' : 'Latest today'} · ${esc(lastSaved.time)}` : (uk ? 'Сатурація (SpO₂)' : 'Saturation (SpO₂)')}</div>
+          <div class="flex items-baseline gap-0.5 mt-0.5">
+            <span class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none">${isEmpty ? '—' : v}</span>
+            <span class="text-sm font-bold text-[var(--muted-foreground)]">%</span>
+          </div>
+          <div class="text-[11px] font-semibold mt-0.5 tabular-nums" style="color:${color}">${uk ? 'Пульс' : 'Pulse'} ${p ?? '—'} ${tr('bpm')}</div>
+        </div>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:${color}22;border-color:${color}66">
+          <i class="w-2 h-2 rounded-full" style="background:${color}"></i>
+          <span>${label}</span>
+        </span>
+        <button type="button" data-action="qa-spo2-preset" data-val="98" class="px-3 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold tabular-nums cursor-pointer">98%</button>
+      </div>`;
+  }
+
+  if (cat === 'food') {
+    const savedEntries = (byCat.food || []).filter(e => e.id !== ui.editingId);
+    const savedK = savedEntries.reduce((s, e) => s + (Number(e.kcal) || 0), 0);
+    const savedP = savedEntries.reduce((s, e) => s + (Number(e.protein) || 0), 0);
+    const savedC = savedEntries.reduce((s, e) => s + (Number(e.carbs) || 0), 0);
+    const savedFib = savedEntries.reduce((s, e) => s + (Number(e.fiber) || 0), 0);
+    const addK = Math.max(0, Math.round(Number(ui.foodKcal) || 0));
+    const addP = Math.max(0, Number(ui.foodProtein) || 0);
+    const addC = Math.max(0, Number(ui.foodCarbs) || 0);
+    const addFib = Math.max(0, Number(ui.foodFiber) || 0);
+    const k = Math.round(savedK + addK);
+    const p = Math.round(savedP + addP);
+    const c = Math.round(savedC + addC);
+    const fib = Math.round(savedFib + addFib);
+    const plateLimit = Math.max(100, Math.round(Number(es.food.plateLimit) || 1000));
+    const color = k <= 0 ? '#9a9aa3' : k > plateLimit ? '#ef4444' : k > Math.round(plateLimit * 0.7) ? '#fbbf24' : k < Math.round(plateLimit * 0.25) ? '#38bdf8' : '#b8cc72';
+    const label = k <= 0 ? (uk ? 'Порожня тарілка' : 'Empty plate')
+      : k > plateLimit ? (uk ? `Перевищено (>${plateLimit})` : `Over (>${plateLimit})`)
+      : k > Math.round(plateLimit * 0.7) ? (uk ? 'Ситно' : 'Hearty')
+      : k < Math.round(plateLimit * 0.25) ? (uk ? 'Легко' : 'Light')
+      : (uk ? 'Збалансовано' : 'Balanced');
+    return `
+      ${renderFoodCharacterSvg(k, p, c, fib, plateLimit)}
+      <div class="flex-1 min-w-0 flex flex-col items-start gap-1.5 pr-1">
+        <div>
+          <div class="text-[11px] font-medium text-[var(--muted-foreground)]">${savedK > 0 ? (uk ? 'Сьогодні всього' : 'Logged today') : (uk ? 'Тарілка · Всього' : 'Plate · Total')}</div>
+          <div class="flex items-baseline gap-1 mt-0.5 flex-wrap">
+            <span id="qa-food-hero-kcal" class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none" style="color:${k <= 0 ? 'var(--muted-foreground)' : 'var(--foreground)'}">${k <= 0 ? '—' : k}</span>
+            <span class="text-xs font-bold text-[var(--muted-foreground)]">${tr('kcal')}</span>
+            ${savedK > 0 && addK > 0 ? `<span class="text-[10.5px] font-bold px-1.5 py-0.5 rounded-full tabular-nums" style="background:rgba(184,204,114,0.22);color:#b8cc72">+${addK}</span>` : ''}
+          </div>
+          <div id="qa-food-hero-macros" class="text-[10.5px] font-semibold mt-0.5 tabular-nums truncate" style="color:${color}">${k <= 0 ? `${tr('prot')} — · ${tr('carb')} — · ${uk ? 'Влк' : 'Fib'} —` : `${tr('prot')} ${p}${uk ? 'г' : 'g'} · ${tr('carb')} ${c}${uk ? 'г' : 'g'} · ${uk ? 'Влк' : 'Fib'} ${fib}${uk ? 'г' : 'g'}`}</div>
+        </div>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:${color}22;border-color:${color}66">
+          <i class="w-2 h-2 rounded-full" style="background:${color}"></i>
+          <span class="truncate">${label}</span>
+        </span>
+        <div class="text-[10px] text-[var(--muted-foreground)]">${uk ? 'Ліміт тарілки: ' : 'Plate limit: '}<strong class="text-[var(--foreground)]">${plateLimit} ${tr('kcal')}</strong></div>
+      </div>`;
+  }
+
+  if (cat === 'mood') {
+    const savedEntries = (byCat.mood || []).filter(e => e.id !== ui.editingId);
+    const todayLevels = savedEntries.map(e => moodLevelFromPleasant(e.moodPleasant));
+    const todayColors = todayLevels.map(l => (MOOD_V2_THEMES[l] || MOOD_V2_THEMES[3]).color);
+    const hasDraft = ui.moodLevel !== null && ui.moodLevel !== undefined;
+    const isEmpty = !hasDraft && todayLevels.length === 0;
+    const displayLvl = hasDraft
+      ? Math.max(1, Math.min(5, Number(ui.moodLevel)))
+      : (todayLevels.length ? todayLevels[todayLevels.length - 1] : null);
+    const theme = isEmpty ? null : (MOOD_V2_THEMES[displayLvl] || MOOD_V2_THEMES[3]);
+    const displayColors = hasDraft
+      ? [...todayColors, theme.color]
+      : todayColors;
+    const fillPct = isEmpty ? 0 : Math.round((Math.min(displayColors.length, 3) / 3) * 100);
+    const recentCols = displayColors.slice(-3);
+    const barBg = recentCols.length === 0
+      ? 'rgba(154,154,163,0.22)'
+      : recentCols.length === 1 ? recentCols[0] : `linear-gradient(90deg, ${recentCols.join(', ')})`;
+    const color = isEmpty ? '#9a9aa3' : theme.color;
+    return `
+      ${renderMoodCharacterSvg(displayLvl, displayColors, displayLvl, isEmpty ? false : theme.sparkles)}
+      <div class="flex-1 min-w-0 flex flex-col items-start gap-1.5 pr-1">
+        <div class="w-full flex items-center justify-between gap-1">
+          <span class="text-[11px] font-medium text-[var(--muted-foreground)]">${hasDraft ? (uk ? 'Превʼю' : 'Preview') : (uk ? 'Сьогодні' : 'Today')}</span>
+          <span class="text-[10.5px] font-bold tabular-nums" style="color:${color}">${fillPct}% · ${Math.min(displayColors.length, 3)}/3</span>
+        </div>
+        <div class="flex items-baseline gap-1">
+          <span class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none">${isEmpty ? '—' : displayLvl}</span>
+          <span class="text-xs font-bold text-[var(--muted-foreground)]">/ 5</span>
+        </div>
+        <div class="text-[10.5px] font-semibold truncate" style="color:${color}">${isEmpty ? (uk ? 'Оберіть нижче або на полі' : 'Pick below or on pad') : (uk ? theme.subUk : theme.subEn)}</div>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:${isEmpty ? 'rgba(154,154,163,0.14)' : theme.pillBg};border-color:${isEmpty ? 'rgba(154,154,163,0.32)' : theme.pillBorder}">
+          <i class="w-2 h-2 rounded-full" style="background:${color}"></i>
+          <span>${isEmpty ? (uk ? 'Оберіть настрій' : 'Choose mood') : (uk ? theme.uk : theme.en)}</span>
+        </span>
+        <div class="w-full space-y-1 pt-0.5">
+          <div class="flex items-center justify-between text-[10px]">
+            <span class="flex items-center gap-1">
+              ${displayColors.slice(-5).map(col => `<i class="w-2 h-2 rounded-full inline-block" style="background:${col}"></i>`).join('') || `<span class="text-[var(--muted-foreground)]">0 ${uk ? 'записів' : 'entries'}</span>`}
+            </span>
+            <span class="font-semibold tabular-nums" style="color:${color}">${todayLevels.length} ${uk ? 'зап.' : 'log'}</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full" style="background:${barBg}"></div>
+        </div>
+      </div>`;
+  }
+
+  return '';
+}
+
 export function renderQuickAddFormBody(cat, isWidgetPage = false) {
   const rank = versionRank(store.state.activeVersion);
   const uk = store.state.lang === 'uk';
@@ -94,76 +537,39 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
     const drinks = es.water.drinks || DRINK_TYPES;
     const dr = drinks.find(d => d.id === ui.waterDrink) || DRINK_TYPES.find(d => d.id === ui.waterDrink) || drinks[0] || DRINK_TYPES[0];
     const presets = es.water.presets || [50, 150, 250];
-    const moodTxt = ml <= 0
-      ? (uk ? 'Хочу води...' : 'Thirsty...')
-      : ml <= 75 ? (uk ? 'Початок є!' : 'Good start!')
-      : ml <= 175 ? (uk ? 'Чудово!' : 'Great!')
-      : (uk ? 'Ідеальна порція!' : 'Perfect sip!');
+    const v32Wrap = isWidgetPage ? 'flex-1 min-h-0 flex flex-col gap-2 text-xs' : 'space-y-2.5 text-xs';
 
     return `
-      <div class="${wrapCls}">
-        <!-- Glass Beaker Hero Stage -->
-        <div class="v2-hero-stage p-3 flex items-center justify-between gap-2">
-          ${renderWaterCharacterSvg(ml, tr('ml'))}
-          <div class="flex-1 min-w-0 flex flex-col items-start gap-2 pr-1">
-            <div>
-              <div class="text-[11px] font-medium text-[var(--muted-foreground)]">${uk ? 'У стакані зараз' : 'In the cup now'}</div>
-              <div class="flex items-baseline gap-1 mt-0.5">
-                <span class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none">${ml}</span>
-                <span class="text-xs font-bold" style="color:#0ea5e9">${tr('ml')}</span>
-              </div>
-            </div>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:rgba(14,165,233,0.14);border-color:rgba(14,165,233,0.38);color:#38bdf8">
-              <i class="w-2 h-2 rounded-full bg-[#38bdf8]"></i>
-              <span class="truncate">${moodTxt}</span>
-            </span>
-            <div class="flex items-center gap-1.5">
-              <button type="button" data-action="qa-water-add" data-delta="-25" ${ml <= 0 ? 'disabled' : ''} class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold tabular-nums cursor-pointer ${ml <= 0 ? 'opacity-40' : ''}">-25</button>
-              <button type="button" data-action="qa-water-reset" ${ml <= 0 ? 'disabled' : ''} class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-semibold cursor-pointer ${ml <= 0 ? 'opacity-40' : ''}">${uk ? 'Скинути' : 'Reset'}</button>
-            </div>
-          </div>
-        </div>
+      <div class="${v32Wrap}">
+        <div id="qa-hero-stage" class="v32-hero-stage ${isWidgetPage ? 'flex-1 min-h-0' : 'min-h-[260px]'} px-3.5 py-2.5 flex flex-col justify-between gap-1.5 relative select-none touch-none overflow-hidden">${renderQaHeroStage('water')}</div>
 
-        <!-- Additive Quick Presets -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between gap-2 text-[11px]">
-            <span class="font-semibold text-[var(--muted-foreground)]">${tr('quickWaterLabel')}</span>
-            ${renderCustomizeLink('water', '#38bdf8')}
-          </div>
-          <div class="grid grid-cols-3 gap-2">
-            ${presets.map(v => {
-              const act = ml === v;
-              return `<button type="button" data-action="qa-water-add" data-delta="${v}" class="py-2.5 rounded-2xl border text-xs font-extrabold tabular-nums cursor-pointer transition active:scale-95"
-                style="${act ? 'background:rgba(14,165,233,0.18);border-color:#0ea5e9;color:#e0f2fe' : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">+${v} ${tr('ml')}</button>`;
-            }).join('')}
-          </div>
-        </div>
-
-        <!-- Volume Stepper + Time -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="space-y-1 min-w-0">
-            <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${uk ? 'Обʼєм води (мл)' : 'Water volume (ml)'}</div>
-            <div class="h-[42px] px-1.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-1">
-              <button type="button" data-action="qa-water-add" data-delta="-25" class="w-8 h-8 rounded-xl bg-[var(--card)] inline-flex items-center justify-center text-sm font-bold cursor-pointer">−</button>
-              <input id="qa-water-custom" type="number" min="0" max="3000" step="10" value="${ml}" class="w-full text-center font-extrabold text-sm bg-transparent tabular-nums focus:outline-none" />
-              <button type="button" data-action="qa-water-add" data-delta="25" class="w-8 h-8 rounded-xl bg-[var(--card)] inline-flex items-center justify-center text-sm font-bold cursor-pointer">+</button>
-            </div>
-          </div>
-          ${renderTimePill(uk)}
+        <div class="grid grid-cols-3 gap-1.5 text-xs font-bold tabular-nums shrink-0">
+          ${presets.map(v => {
+            const act = ml === v;
+            return `<button type="button" data-action="qa-water-add" data-delta="${v}" class="py-2 rounded-xl border text-center cursor-pointer transition-all active:scale-95 hover:border-[#0ea5e9]"
+              style="${act ? 'background:rgba(14,165,233,0.18);border-color:#0ea5e9;color:var(--foreground)' : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">+${v} ${tr('ml')}</button>`;
+          }).join('')}
         </div>
 
         ${rank >= 3 ? `
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            ${drinks.map(d => {
-              const on = ui.waterDrink === d.id;
-              return `<button type="button" data-action="qa-drink-type" data-drink="${esc(d.id)}" class="px-2.5 py-1 rounded-full border text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition"
-                style="${on ? 'background:rgba(14,165,233,0.16);border-color:#0ea5e9;color:var(--foreground)' : 'background:var(--background);border-color:var(--border);color:var(--muted-foreground)'}">${esc(uk ? d.uk : d.en)}</button>`;
-            }).join('')}
+          <div class="space-y-1 shrink-0">
+            <div class="text-xs font-semibold text-[var(--muted-foreground)]">${tr('liquidTypeLabel')}</div>
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px] font-semibold">
+              ${drinks.map(d => {
+                const on = ui.waterDrink === d.id;
+                const th = resolveDrinkTheme(d.id, drinks);
+                return `<button type="button" data-action="qa-drink-type" data-drink="${esc(d.id)}" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border whitespace-nowrap shrink-0 cursor-pointer transition-all active:scale-95 ${on ? 'font-bold' : ''}"
+                  style="${on ? `background:${th.topHex}2e;border-color:${th.topHex};color:var(--foreground)` : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">
+                  <i class="w-2 h-2 rounded-full shrink-0 border border-black/15" style="background:${th.topHex}"></i>
+                  <span>${esc(uk ? d.uk : d.en)}</span>
+                </button>`;
+              }).join('')}
+            </div>
           </div>
         ` : ''}
 
         ${rank >= 3 && Math.round((ml / 100) * dr.kcalPer100) >= 10 ? `
-          <label class="flex items-center gap-2 text-[11px] cursor-pointer px-1">
+          <label class="flex items-center gap-2 text-[11px] cursor-pointer px-1 shrink-0">
             <input id="qa-water-log-kcal" type="checkbox" ${ui.waterLogKcal ? 'checked' : ''} class="accent-[var(--primary)]" />
             <span>${tr('addDrinkKcal')} (+${Math.round((ml / 100) * dr.kcalPer100)} ${tr('kcal')})</span>
           </label>
@@ -174,309 +580,189 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
   if (cat === 'diuresis') {
     const ml = Math.max(0, Math.round(Number(ui.diuresisMl) || 0));
     const normColor = normalizeDiuresisColor(ui.diuresisColor);
-    const colObj = DIURESIS_COLORS.find(c => c.id === normColor) || DIURESIS_COLORS[2];
-    const moodTxt = ml <= 0
-      ? (uk ? 'Очікую замір...' : 'Waiting...')
-      : colObj.alert ? (uk ? 'Варто випити води' : 'Drink more water')
-      : ml <= 75 ? (uk ? 'Невелика порція' : 'Small volume')
-      : ml <= 175 ? (uk ? 'Норма гідратації' : 'Normal hydration')
-      : (uk ? 'Чудовий баланс!' : 'Great balance!');
+    const v32Wrap = isWidgetPage ? 'flex-1 min-h-0 flex flex-col gap-2 text-xs' : 'space-y-2.5 text-xs';
 
     return `
-      <div class="${wrapCls}">
-        <!-- Glass Beaker Hero Stage -->
-        <div class="v2-hero-stage p-3 flex items-center justify-between gap-2">
-          ${renderDiuresisCharacterSvg(ml, colObj.swatch, colObj.alert, tr('ml'))}
-          <div class="flex-1 min-w-0 flex flex-col items-start gap-2 pr-1">
-            <div>
-              <div class="text-[11px] font-medium text-[var(--muted-foreground)]">${uk ? 'У стакані зараз' : 'In the cup now'}</div>
-              <div class="flex items-baseline gap-1 mt-0.5">
-                <span class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none">${ml}</span>
-                <span class="text-xs font-bold" style="color:#9c97d1">${tr('ml')}</span>
-              </div>
-            </div>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:rgba(156,151,209,0.14);border-color:${colObj.alert ? 'rgba(239,68,68,0.45)' : 'rgba(156,151,209,0.38)'}">
-              <i class="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15" style="background:${colObj.swatch}"></i>
-              <span class="truncate">${moodTxt}</span>
-            </span>
-            <div class="flex items-center gap-1.5">
-              <button type="button" data-action="qa-diuresis-add" data-delta="-25" ${ml <= 0 ? 'disabled' : ''} class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold tabular-nums cursor-pointer ${ml <= 0 ? 'opacity-40' : ''}">-25</button>
-              <button type="button" data-action="qa-diuresis-reset" ${ml <= 0 ? 'disabled' : ''} class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-semibold cursor-pointer ${ml <= 0 ? 'opacity-40' : ''}">${uk ? 'Скинути' : 'Reset'}</button>
-            </div>
-          </div>
-        </div>
+      <div class="${v32Wrap}">
+        <div id="qa-hero-stage" class="v32-hero-stage ${isWidgetPage ? 'flex-1 min-h-0' : 'min-h-[260px]'} px-3.5 py-2.5 flex flex-col justify-between gap-1.5 relative select-none touch-none overflow-hidden">${renderQaHeroStage('diuresis')}</div>
 
-        <!-- Quick Presets -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between gap-2 text-[11px]">
-            <span class="font-semibold text-[var(--muted-foreground)]">${tr('diuresisPresets')}</span>
+        <div class="space-y-1 shrink-0">
+          <div class="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--muted-foreground)]">
+            <span>${tr('diuresisPresets')}</span>
             ${renderCustomizeLink('diuresis', '#9c97d1')}
           </div>
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-3 gap-1.5 text-xs font-bold tabular-nums">
             ${(es.diuresis.presets || [50, 150, 250]).map(v => {
               const act = ml === v;
-              return `<button type="button" data-action="qa-diuresis-add" data-delta="${v}" class="py-2 rounded-2xl border text-xs font-extrabold tabular-nums cursor-pointer transition active:scale-95"
+              return `<button type="button" data-action="qa-diuresis-add" data-delta="${v}" class="py-1.5 rounded-xl border text-center cursor-pointer transition-all active:scale-95 hover:border-[#6d67b8]"
                 style="${act ? 'background:rgba(109,103,184,0.22);border-color:#6d67b8;color:var(--foreground)' : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">+${v} ${tr('ml')}</button>`;
             }).join('')}
           </div>
         </div>
 
-        <!-- 8 Clinical Urine Color Swatches -->
-        <div class="space-y-1.5">
-          <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${tr('diuresisColor')}</div>
-          <div class="flex flex-wrap gap-1.5">
+        <div class="space-y-1 shrink-0">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)]">${tr('diuresisColor')}</div>
+          <div class="flex flex-wrap gap-1 text-[10px] font-semibold">
             ${DIURESIS_COLORS.map(c => {
               const on = normColor === c.id;
-              return `<button type="button" data-action="qa-diuresis-color" data-color="${c.id}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold cursor-pointer transition"
-                style="${on ? 'background:rgba(109,103,184,0.22);border-color:#6d67b8;color:var(--foreground)' : 'background:var(--background);border-color:var(--border);color:var(--muted-foreground)'}">
-                <span class="w-2.5 h-2.5 rounded-full border border-white/20 shrink-0" style="background:${c.swatch}"></span>
+              return `<button type="button" data-action="qa-diuresis-color" data-color="${c.id}" class="inline-flex items-center gap-1 px-2 py-1 rounded-full border cursor-pointer transition-all active:scale-95 ${on ? 'font-bold' : ''}"
+                style="${on ? 'background:rgba(109,103,184,0.22);border-color:#6d67b8;color:var(--foreground)' : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">
+                <i class="w-2 h-2 rounded-full border border-white/20 shrink-0" style="background:${c.swatch}"></i>
                 <span>${uk ? c.uk : c.en}</span>
               </button>`;
             }).join('')}
           </div>
-        </div>
-
-        <!-- Volume + Time -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <label class="space-y-1 min-w-0">
-            <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${tr('diuresisVol')}</div>
-            <input id="qa-diuresis-custom" type="number" min="0" max="2000" step="10" value="${ml}" class="w-full h-[42px] px-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-sm font-extrabold tabular-nums focus:outline-none" />
-          </label>
-          ${renderTimePill(uk)}
         </div>
       </div>`;
   }
 
   if (cat === 'stool') {
-    const daySt = getDayStats(ui.selectedDate);
-    const displayCount = Math.max(0, Math.min(9, daySt.stoolCount + (Number(ui.stoolCountDelta) || 0)));
-    const bt = Math.max(1, Math.min(7, Number(ui.stoolBristol) || 4));
-    const cls = classifyBristol(bt);
-    const sc = STOOL_COLORS.find(c => c.id === ui.stoolColor) || STOOL_COLORS[0];
-    const moodPill = displayCount <= 0
-      ? { txt: uk ? 'Ще немає записів' : 'No entries yet', bg: 'rgba(154,154,163,0.14)', bd: 'rgba(154,154,163,0.32)', dot: '#9a9aa3' }
-      : sc.alert
-      ? { txt: uk ? 'Зверніть увагу!' : 'Check color!', bg: 'rgba(239,68,68,0.16)', bd: 'rgba(239,68,68,0.42)', dot: '#ef4444' }
-      : { txt: uk ? cls.zoneUk : cls.zoneEn, bg: `${cls.color}22`, bd: `${cls.color}66`, dot: cls.color };
+    const isEmpty = ui.stoolBristol === null || ui.stoolBristol === undefined;
+    const bt = isEmpty ? null : Math.max(1, Math.min(7, Number(ui.stoolBristol) || 4));
+    const cls = bt ? classifyBristol(bt) : null;
+    const stoolTags = Array.isArray(es.stool.tags) ? es.stool.tags : STOOL_TAGS;
+    const v32Wrap = isWidgetPage ? 'flex-1 min-h-0 flex flex-col justify-between gap-2 text-xs' : 'space-y-2.5 text-xs';
 
     return `
-      <div class="${wrapCls}">
-        <!-- Glass Stool Character Hero Stage -->
-        <div class="v2-hero-stage p-3 flex items-center justify-between gap-2">
-          ${renderStoolCharacterSvg(displayCount, bt, sc.swatch, sc.wave, sc.alert)}
-          <div class="flex-1 min-w-0 flex flex-col items-start gap-2 pr-1">
-            <div>
-              <div class="text-[11px] font-medium text-[var(--muted-foreground)]">${uk ? 'Записів сьогодні' : 'Entries today'}</div>
-              <div class="flex items-baseline gap-1.5 mt-0.5">
-                <span class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none">${displayCount}</span>
-                <span class="text-xs font-bold" style="color:${cls.color}">· ${tr('stoolTypeShort')} ${bt}</span>
-              </div>
-            </div>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:${moodPill.bg};border-color:${moodPill.bd}">
-              <i class="w-2 h-2 rounded-full shrink-0" style="background:${moodPill.dot}"></i>
-              <span class="truncate">${moodPill.txt}</span>
-            </span>
-            <div class="flex items-center gap-1.5">
-              <button type="button" data-action="qa-stool-count-step" data-delta="-1" class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold cursor-pointer">−1</button>
-              <button type="button" data-action="qa-stool-count-step" data-delta="1" class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold cursor-pointer">+1</button>
-              <button type="button" data-action="qa-stool-count-reset" class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold cursor-pointer">0</button>
-            </div>
-          </div>
-        </div>
+      <div class="${v32Wrap}">
+        <div id="qa-hero-stage" class="v32-hero-stage ${isWidgetPage ? 'flex-1 min-h-0' : 'min-h-[240px]'} px-3 py-2 flex flex-col items-center justify-between gap-1.5 relative overflow-hidden">${renderQaHeroStage('stool')}</div>
 
-        <!-- Bristol Scale 1–7 -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between gap-2 text-[11px]">
-            <span class="font-semibold text-[var(--muted-foreground)]">${uk ? 'Консистенція (1–7)' : 'Consistency (1–7)'}</span>
-            <span class="font-semibold truncate" style="color:${cls.color}">${uk ? cls.uk : cls.en}</span>
+        <div class="space-y-1 shrink-0">
+          <div class="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--muted-foreground)]">
+            <span>${uk ? 'Консистенція (1–7)' : 'Consistency (1–7)'}</span>
+            <span class="text-[11px] font-bold truncate" style="color:${cls ? (cls.idleColor || cls.color) : 'var(--muted-foreground)'}">${cls ? (uk ? (cls.hintUk || cls.uk) : (cls.hintEn || cls.en)) : (uk ? 'Оберіть тип' : 'Select type')}</span>
           </div>
-          <div class="grid grid-cols-7 gap-1.5">
+          <div class="grid grid-cols-7 gap-1.5 text-xs font-extrabold tabular-nums">
             ${BRISTOL_TYPES.map(b => {
               const on = bt === b.type;
-              const activeText = (b.type === 2 || b.type === 5) ? '#1c1c1e' : '#ffffff';
-              return `<button type="button" data-action="qa-stool-bristol" data-type="${b.type}" class="py-2 rounded-xl border text-xs font-extrabold tabular-nums cursor-pointer transition active:scale-95"
-                style="${on ? `background:${b.color};border-color:${b.color};color:${activeText};box-shadow:0 0 0 2px ${b.color}44` : `background:${b.color}18;border-color:${b.color}55;color:${b.color}`}">${b.type}</button>`;
+              return `<button type="button" data-action="qa-stool-bristol" data-type="${b.type}" class="py-1.5 rounded-xl border text-center cursor-pointer transition-all active:scale-95"
+                style="${on ? `background:${b.btnBg};border-color:${b.btnBorder};color:var(--foreground);box-shadow:0 0 0 1.5px ${b.btnBorder}55` : `background:var(--background);border-color:${b.idleBorder};color:${b.idleColor}`}">${b.type}</button>`;
             }).join('')}
           </div>
         </div>
 
-        <!-- Stool Color Swatches -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between gap-2 text-[11px]">
-            <span class="font-semibold text-[var(--muted-foreground)]">${uk ? 'Колір' : 'Color'}</span>
-            ${renderCustomizeLink('stool', '#fbbf24')}
-          </div>
-          <div class="flex flex-wrap gap-1.5">
+        <div class="space-y-1 shrink-0">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)]">${uk ? 'Колір' : 'Color'}</div>
+          <div class="flex flex-wrap gap-1 text-[10.5px] font-semibold">
             ${STOOL_COLORS.filter(c => (es.stool.colors || []).includes(c.id)).map(c => {
               const on = ui.stoolColor === c.id;
-              return `<button type="button" data-action="qa-stool-color" data-color="${c.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-semibold cursor-pointer transition"
-                style="${on ? (c.alert ? 'background:rgba(239,68,68,0.18);border-color:#ef4444;color:var(--foreground)' : 'background:rgba(217,119,6,0.22);border-color:#d97706;color:var(--foreground)') : 'background:var(--background);border-color:var(--border);color:var(--muted-foreground)'}">
-                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${c.swatch}"></span>
+              return `<button type="button" data-action="qa-stool-color" data-color="${c.id}" class="inline-flex items-center gap-1 px-2 py-1 rounded-full border cursor-pointer transition-all active:scale-95"
+                style="${on ? (c.alert ? 'background:rgba(239,68,68,0.18);border-color:#ef4444;color:var(--foreground)' : 'background:rgba(217,119,6,0.22);border-color:#d97706;color:var(--foreground)') : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">
+                <i class="w-2 h-2 rounded-full shrink-0 border border-white/20" style="background:${c.swatch}"></i>
                 <span>${uk ? c.uk : c.en}</span>
               </button>`;
             }).join('')}
           </div>
         </div>
 
-        <!-- Features (Особливості) -->
-        ${(() => {
-          const stoolTags = Array.isArray(es.stool.tags) ? es.stool.tags : STOOL_TAGS;
-          if (!stoolTags.length) return '';
-          return `
-            <div class="space-y-1.5">
-              <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${tr('stoolTagsLabel')}</div>
-              <div class="flex flex-wrap gap-1.5">
-                ${stoolTags.map(tg => {
-                  const on = ui.stoolTags.includes(tg.id);
-                  return `<button type="button" data-action="qa-stool-tag" data-tag="${esc(tg.id)}" class="px-3 py-1.5 rounded-full border text-[11px] font-semibold cursor-pointer transition"
-                    style="${on ? 'background:rgba(217,119,6,0.22);border-color:#d97706;color:var(--foreground)' : 'background:var(--background);border-color:var(--border);color:var(--muted-foreground)'}">${esc(uk ? tg.uk : tg.en)}</button>`;
-                }).join('')}
-              </div>
-            </div>`;
-        })()}
-
-        <!-- Amount + Time -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="space-y-1 min-w-0">
-            <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${tr('stoolAmountLabel')}</div>
-            <div class="h-[42px] p-1 rounded-2xl bg-[var(--background)] border border-[var(--border)] grid grid-cols-3 gap-0.5 text-[10.5px] font-bold">
-              ${STOOL_AMOUNTS.map(a => `<button type="button" data-action="qa-stool-amount" data-amt="${a.id}" class="rounded-xl cursor-pointer transition truncate px-0.5 ${ui.stoolAmount === a.id ? 'bg-[#26262a] text-white' : 'text-[var(--muted-foreground)]'}">${uk ? a.uk : a.en}</button>`).join('')}
-            </div>
+        <div class="space-y-1 shrink-0">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)]">${tr('stoolAmountLabel')}</div>
+          <div class="grid grid-cols-3 gap-1.5 text-xs font-bold">
+            ${STOOL_AMOUNTS.map(a => {
+              const on = ui.stoolAmount === a.id;
+              return `<button type="button" data-action="qa-stool-amount" data-amt="${a.id}" class="py-1.5 rounded-xl border text-center cursor-pointer transition-all active:scale-95"
+                style="${on ? 'background:rgba(217,119,6,0.22);border-color:#d97706;color:var(--foreground)' : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">${uk ? a.uk : a.en}</button>`;
+            }).join('')}
           </div>
-          ${renderTimePill(uk)}
         </div>
+
+        ${stoolTags.length ? `
+          <div class="space-y-1 shrink-0">
+            <div class="text-xs font-semibold text-[var(--muted-foreground)]">${tr('stoolTagsLabel')}</div>
+            <div class="flex flex-wrap gap-1 text-[10.5px] font-semibold">
+              ${stoolTags.map(tg => {
+                const on = ui.stoolTags.includes(tg.id);
+                return `<button type="button" data-action="qa-stool-tag" data-tag="${esc(tg.id)}" class="px-2.5 py-1 rounded-full border cursor-pointer transition-all active:scale-95"
+                  style="${on ? 'background:rgba(217,119,6,0.22);border-color:#d97706;color:var(--foreground)' : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">${esc(uk ? tg.uk : tg.en)}</button>`;
+              }).join('')}
+            </div>
+          </div>` : ''}
       </div>`;
   }
 
   if (cat === 'temp') {
-    const t = Math.round(Number(ui.tempC || 36.6) * 10) / 10;
-    const theme = t < 36.0
-      ? { color: '#38bdf8', label: uk ? 'Знижена' : 'Low' }
-      : t <= 37.1 ? { color: '#b8cc72', label: tr('tempStates').normal }
-      : t < 38.0 ? { color: '#fbbf24', label: tr('tempStates').lowFever }
-      : { color: '#ef4444', label: tr('tempStates').highFever };
+    const isEmpty = ui.tempC === null || ui.tempC === undefined || ui.tempC === '';
+    const t = isEmpty ? null : Math.round(Number(ui.tempC) * 10) / 10;
+    const v32Wrap = isWidgetPage ? 'flex-1 min-h-0 flex flex-col justify-between gap-1.5 text-xs' : 'space-y-2.5 text-xs';
 
     return `
-      <div class="${wrapCls}">
-        <!-- Glass Thermometer Hero Stage -->
-        <div class="v2-hero-stage p-3 flex items-center justify-between gap-2">
-          ${renderTempCharacterSvg(t)}
-          <div class="flex-1 min-w-0 flex flex-col items-start gap-2 pr-1">
-            <div>
-              <div class="text-[11px] font-medium text-[var(--muted-foreground)]">${uk ? 'Температура тіла' : 'Body temperature'}</div>
-              <div class="flex items-baseline gap-1 mt-0.5">
-                <span class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none">${t.toFixed(1)}</span>
-                <span class="text-sm font-bold" style="color:${theme.color}">°C</span>
-              </div>
-            </div>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:${theme.color}22;border-color:${theme.color}66">
-              <i class="w-2 h-2 rounded-full" style="background:${theme.color}"></i>
-              <span>${theme.label}</span>
-            </span>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button type="button" data-action="qa-temp-step" data-delta="-0.1" class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold tabular-nums cursor-pointer">−0.1</button>
-              <button type="button" data-action="qa-temp-set" data-temp="36.6" class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold tabular-nums cursor-pointer">36.6°</button>
-              <button type="button" data-action="qa-temp-step" data-delta="0.1" class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold tabular-nums cursor-pointer">+0.1</button>
-            </div>
-          </div>
-        </div>
+      <div class="${v32Wrap}">
+        <div id="qa-hero-stage" class="v32-hero-stage ${isWidgetPage ? 'flex-1 min-h-0' : 'min-h-[240px]'} px-3 py-2 flex flex-col items-center justify-between gap-1 relative select-none touch-none overflow-hidden">${renderQaHeroStage('temp')}</div>
 
-        <!-- Quick Presets -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-[11px]">
-            <span class="font-semibold text-[var(--muted-foreground)]">${uk ? 'Швидкий вибір' : 'Quick select'}</span>
-            ${renderCustomizeLink('temp', '#b8cc72')}
-          </div>
-          <div class="grid grid-cols-3 gap-2">
+        <div class="space-y-1 shrink-0">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)]">${uk ? 'Швидкий вибір' : 'Quick select'}</div>
+          <div class="grid grid-cols-3 gap-1.5 text-xs font-bold tabular-nums">
             ${(es.temp.presets || [36.6, 37.5, 38.5]).map(v => {
-              const on = Math.abs(t - v) < 0.05;
-              const pc = v <= 37.1 ? '#b8cc72' : v < 38.0 ? '#fbbf24' : '#ef4444';
-              return `<button type="button" data-action="qa-temp-set" data-temp="${v}" class="py-2 rounded-2xl border text-xs font-extrabold tabular-nums cursor-pointer transition"
+              const on = !isEmpty && Math.abs(t - v) < 0.05;
+              const pc = v < 36.0 ? '#38bdf8' : v <= 37.1 ? '#b8cc72' : v < 38.0 ? '#fbbf24' : '#ef4444';
+              return `<button type="button" data-action="qa-temp-set" data-temp="${v}" class="py-1.5 rounded-xl border text-center cursor-pointer transition-all active:scale-95"
                 style="${on ? `background:${pc}24;border-color:${pc};color:var(--foreground)` : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">${v.toFixed(1)} °C</button>`;
             }).join('')}
           </div>
         </div>
 
-        <!-- Temp Stepper + Time -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="space-y-1 min-w-0">
-            <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${uk ? 'Температура (°C)' : 'Temperature (°C)'}</div>
-            <div class="h-[42px] px-1.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-1">
-              <button type="button" data-action="qa-temp-step" data-delta="-0.1" class="w-8 h-8 rounded-xl bg-[var(--card)] inline-flex items-center justify-center text-sm font-bold cursor-pointer">−</button>
-              <input id="qa-temp-input" type="number" step="0.1" min="34" max="43" value="${t.toFixed(1)}" class="w-full text-center font-extrabold text-sm bg-transparent tabular-nums focus:outline-none" />
-              <button type="button" data-action="qa-temp-step" data-delta="0.1" class="w-8 h-8 rounded-xl bg-[var(--card)] inline-flex items-center justify-center text-sm font-bold cursor-pointer">+</button>
-            </div>
+        <div class="space-y-1 text-xs shrink-0">
+          <div class="text-[var(--muted-foreground)] font-medium">${uk ? 'Температура (°C)' : 'Temperature (°C)'}</div>
+          <div class="min-h-[38px] px-2 py-0.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-1 focus-within:border-[#b8cc72]/70 transition-colors">
+            <button type="button" data-action="qa-temp-step" data-delta="-0.1" aria-label="${uk ? 'Зменшити на 0.1' : 'Decrease 0.1'}" class="w-7 h-7 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] active:scale-95 transition-all flex items-center justify-center shrink-0 cursor-pointer">−</button>
+            <input id="qa-temp-input" type="number" step="0.1" min="34.0" max="42.0" value="${isEmpty ? '' : t.toFixed(1)}" placeholder="—" class="w-full min-w-0 bg-transparent outline-none text-center text-sm font-extrabold tabular-nums text-[var(--foreground)]" />
+            <button type="button" data-action="qa-temp-step" data-delta="0.1" aria-label="${uk ? 'Збільшити на 0.1' : 'Increase 0.1'}" class="w-7 h-7 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] active:scale-95 transition-all flex items-center justify-center shrink-0 cursor-pointer">+</button>
           </div>
-          ${renderTimePill(uk)}
         </div>
 
         ${rank >= 4 ? `
-          <div class="space-y-1.5">
-            <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${tr('tempMethod')}</div>
-            <div class="grid grid-cols-3 gap-1.5">
+          <div class="space-y-1 shrink-0">
+            <div class="text-xs font-semibold text-[var(--muted-foreground)]">${tr('tempMethod')}</div>
+            <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
               ${TEMP_METHODS.map(m => {
                 const on = ui.tempMethod === m.id;
-                return `<button type="button" data-action="qa-temp-method" data-method="${m.id}" class="py-2 rounded-2xl border text-[11px] font-bold cursor-pointer transition"
+                return `<button type="button" data-action="qa-temp-method" data-method="${m.id}" class="py-1.5 px-1.5 rounded-xl border text-center whitespace-nowrap truncate cursor-pointer transition-all active:scale-95"
                   style="${on ? 'background:rgba(184,204,114,0.16);border-color:#b8cc72;color:var(--foreground)' : 'background:var(--background);border-color:var(--border);color:var(--muted-foreground)'}">${uk ? m.uk : m.en}</button>`;
               }).join('')}
             </div>
           </div>
-          <div class="space-y-1.5">
-            <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${tr('symptoms')}</div>
-            <div class="grid grid-cols-3 gap-1.5">
+          <div class="space-y-1 shrink-0">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-[var(--muted-foreground)]">${tr('symptoms')}</span>
+              <button type="button" data-action="qa-temp-toggle-med" aria-pressed="${ui.tempMedTaken ? 'true' : 'false'}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10.5px] font-bold cursor-pointer transition-all active:scale-95 shrink-0"
+                style="${ui.tempMedTaken ? 'background:rgba(239,68,68,0.18);border-color:#ef4444;color:var(--foreground)' : 'background:var(--background);border-color:var(--border);color:var(--muted-foreground)'}">
+                <span>💊 ${uk ? 'Ліки' : 'Meds'}</span>
+              </button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 text-[11px] font-semibold">
               ${(es.temp.symptoms || TEMP_SYMPTOMS).map(s => {
                 const on = ui.tempSymptoms.includes(s.id);
-                return `<button type="button" data-action="qa-temp-sym" data-sym="${esc(s.id)}" class="py-1.5 px-1 rounded-2xl border text-[11px] font-semibold cursor-pointer transition truncate"
+                return `<button type="button" data-action="qa-temp-sym" data-sym="${esc(s.id)}" class="py-1.5 px-1.5 rounded-xl border text-center whitespace-nowrap truncate cursor-pointer transition-all active:scale-95"
                   style="${on ? 'background:rgba(184,204,114,0.16);border-color:#b8cc72;color:var(--foreground)' : 'background:var(--background);border-color:var(--border);color:var(--muted-foreground)'}">${esc(uk ? s.uk : s.en)}</button>`;
               }).join('')}
             </div>
           </div>
-          <div class="px-3 py-2 rounded-2xl bg-[var(--background)] border border-[var(--border)] space-y-2">
-            <label class="flex items-center gap-2 text-[11px] font-semibold cursor-pointer">
-              <input id="qa-temp-med" type="checkbox" ${ui.tempMedTaken ? 'checked' : ''} class="accent-[#ef4444]" />
-              <span>💊 ${tr('tookAntipyretic')}</span>
-            </label>
-            ${ui.tempMedTaken ? `
-              <div class="flex flex-wrap gap-1.5">
-                ${(es.temp.antipyretics || ANTIPYRETICS).map(a => `<button type="button" data-action="qa-temp-drug-preset" data-name="${esc(uk ? a.nameUk : a.nameEn)}" data-dose="${esc(a.dose)}" class="px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[11px] cursor-pointer">${esc(uk ? a.nameUk : a.nameEn)} ${esc(a.dose)}</button>`).join('')}
+          ${ui.tempMedTaken ? `
+            <div class="px-2.5 py-2 rounded-2xl bg-[var(--background)] border border-[var(--border)] space-y-1.5 shrink-0">
+              <div class="flex flex-wrap gap-1">
+                ${(es.temp.antipyretics || ANTIPYRETICS).map(a => `<button type="button" data-action="qa-temp-drug-preset" data-name="${esc(uk ? a.nameUk : a.nameEn)}" data-dose="${esc(a.dose)}" class="px-2 py-0.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[10.5px] cursor-pointer">${esc(uk ? a.nameUk : a.nameEn)} ${esc(a.dose)}</button>`).join('')}
               </div>
-              <div class="grid grid-cols-2 gap-2">
-                <input id="qa-med-name" type="text" value="${esc(ui.tempMedName)}" placeholder="${tr('drugName')}" class="px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs" />
-                <input id="qa-med-dose" type="text" value="${esc(ui.tempMedDose)}" placeholder="${tr('drugDose')}" class="px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs" />
+              <div class="grid grid-cols-2 gap-1.5">
+                <input id="qa-med-name" type="text" value="${esc(ui.tempMedName)}" placeholder="${tr('drugName')}" class="px-2.5 py-1 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs" />
+                <input id="qa-med-dose" type="text" value="${esc(ui.tempMedDose)}" placeholder="${tr('drugDose')}" class="px-2.5 py-1 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs" />
               </div>
-            ` : ''}
-          </div>
+            </div>
+          ` : ''}
         ` : ''}
       </div>`;
   }
 
   if (cat === 'bp') {
-    const s = Number(ui.bpSys) || 120;
-    const d = Number(ui.bpDia) || 80;
-    const p = Number(ui.bpPulse) || 72;
-    const cls = classifyBP(s, d);
+    const isEmpty = ui.bpSys === null || ui.bpSys === undefined || ui.bpSys === '';
+    const s = isEmpty ? null : Number(ui.bpSys);
+    const d = (ui.bpDia === null || ui.bpDia === undefined || ui.bpDia === '') ? null : Number(ui.bpDia);
+    const p = (ui.bpPulse === null || ui.bpPulse === undefined || ui.bpPulse === '') ? null : Number(ui.bpPulse);
     const leftOn = ui.bpContext.includes('left') || !ui.bpContext.includes('right');
-    const color = (s < 100 || d < 60) ? '#38bdf8' : (s >= 140 || d >= 90) ? '#ef4444' : (s >= 130 || d >= 85) ? '#fbbf24' : '#b8cc72';
-    const label = (s < 100 || d < 60) ? (uk ? 'Знижений' : 'Low') : tr('bpZones')[cls.key];
 
     return `
       <div class="${wrapCls}">
         <!-- Glass BP Monitor Hero Stage -->
-        <div class="v2-hero-stage p-3 flex items-center justify-between gap-2">
-          ${renderBpCharacterSvg(s, d)}
-          <div class="flex-1 min-w-0 flex flex-col items-start gap-2 pr-1">
-            <div>
-              <div class="text-[11px] font-medium text-[var(--muted-foreground)]">${uk ? 'Артеріальний тиск' : 'Blood pressure'}</div>
-              <div class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none mt-0.5">${s}/${d}</div>
-              <div class="text-[11px] font-semibold mt-0.5 tabular-nums" style="color:${color}">${uk ? 'мм рт.ст. · Пульс' : 'mmHg · Pulse'} ${p}</div>
-            </div>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:${color}22;border-color:${color}66">
-              <i class="w-2 h-2 rounded-full" style="background:${color}"></i>
-              <span>${label}</span>
-            </span>
-            <button type="button" data-action="qa-bp-preset" data-sys="120" data-dia="80" data-pulse="72" class="px-3 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold tabular-nums cursor-pointer">120/80</button>
-          </div>
-        </div>
+        <div id="qa-hero-stage" class="v2-hero-stage p-3 flex items-center justify-between gap-2">${renderQaHeroStage('bp')}</div>
 
         <!-- Quick Presets -->
         <div class="space-y-1.5">
@@ -487,7 +773,7 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
           <div class="grid grid-cols-3 gap-2">
             ${(es.bp.presets || [{ s: 100, d: 65, p: 66 }, { s: 120, d: 80, p: 72 }, { s: 145, d: 95, p: 84 }]).map(pr => {
               const pc = pr.c || ((pr.s < 100 || pr.d < 60) ? '#38bdf8' : (pr.s >= 140 || pr.d >= 90) ? '#ef4444' : (pr.s >= 130 || pr.d >= 85) ? '#fbbf24' : '#b8cc72');
-              const on = Math.abs(s - pr.s) <= 3;
+              const on = !isEmpty && Math.abs(s - pr.s) <= 3;
               return `<button type="button" data-action="qa-bp-preset" data-sys="${pr.s}" data-dia="${pr.d}" data-pulse="${pr.p || 72}" class="py-2 rounded-2xl border text-xs font-extrabold tabular-nums cursor-pointer transition"
                 style="${on ? `background:${pc}24;border-color:${pc};color:var(--foreground)` : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">${pr.s}/${pr.d}</button>`;
             }).join('')}
@@ -497,15 +783,15 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
         <!-- 3-Col SYS / DIA / Pulse Steppers -->
         <div class="grid grid-cols-3 gap-2">
           ${[
-            { id: 'qa-bp-sys', field: 'sys', lbl: uk ? 'Верхній (SYS)' : 'SYS', val: s, step: 2 },
-            { id: 'qa-bp-dia', field: 'dia', lbl: uk ? 'Нижній (DIA)' : 'DIA', val: d, step: 2 },
-            { id: 'qa-bp-pulse', field: 'pulse', lbl: uk ? 'Пульс' : 'Pulse', val: p, step: 1 }
+            { id: 'qa-bp-sys', field: 'sys', lbl: uk ? 'Верхній (SYS)' : 'SYS', val: s === null ? '' : s, ph: '120', step: 2 },
+            { id: 'qa-bp-dia', field: 'dia', lbl: uk ? 'Нижній (DIA)' : 'DIA', val: d === null ? '' : d, ph: '80', step: 2 },
+            { id: 'qa-bp-pulse', field: 'pulse', lbl: uk ? 'Пульс' : 'Pulse', val: p === null ? '' : p, ph: '72', step: 1 }
           ].map(f => `
             <div class="space-y-1 min-w-0">
               <div class="text-[10px] font-semibold text-[var(--muted-foreground)] truncate">${f.lbl}</div>
               <div class="h-[42px] px-1 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-0.5">
                 <button type="button" data-action="qa-bp-step" data-field="${f.field}" data-delta="-${f.step}" class="w-6 h-7 rounded-lg bg-[var(--card)] inline-flex items-center justify-center text-xs font-bold cursor-pointer shrink-0">−</button>
-                <input id="${f.id}" type="number" value="${f.val}" class="w-full text-center font-extrabold text-xs sm:text-sm bg-transparent tabular-nums focus:outline-none min-w-0" />
+                <input id="${f.id}" type="number" value="${f.val}" placeholder="${f.ph}" class="w-full text-center font-extrabold text-xs sm:text-sm bg-transparent tabular-nums focus:outline-none min-w-0" />
                 <button type="button" data-action="qa-bp-step" data-field="${f.field}" data-delta="${f.step}" class="w-6 h-7 rounded-lg bg-[var(--card)] inline-flex items-center justify-center text-xs font-bold cursor-pointer shrink-0">+</button>
               </div>
             </div>`).join('')}
@@ -532,16 +818,14 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
   }
 
   if (cat === 'weight') {
-    const tgt = Math.round(clampNum(store.state.profile.weightKg, WEIGHT_MIN_KG, WEIGHT_MAX_KG, 70) * 10) / 10;
-    const w = Math.round(clampNum(ui.weightKg, WEIGHT_MIN_KG, WEIGHT_MAX_KG, tgt) * 10) / 10;
-    const delta = Math.round((w - tgt) * 10) / 10;
-    const deltaStr = delta === 0 ? (uk ? 'В цілі' : 'On target') : `${delta > 0 ? '+' : ''}${delta.toFixed(1)}`;
-    const color = w < tgt - 10 ? '#38bdf8' : w >= tgt + 20 ? '#ef4444' : w >= tgt + 6 ? '#fbbf24' : '#b8cc72';
-    const label = w < tgt - 10 ? (uk ? 'Нижче цілі' : 'Below goal') : w >= tgt + 20 ? (uk ? 'Вище норми' : 'Above range') : w >= tgt + 6 ? (uk ? 'Вище цілі' : 'Above goal') : (uk ? 'Норма' : 'Normal');
+    const tgt = Math.round(clampNum(store.state.profile.weightGoalKg ?? store.state.profile.weightKg, WEIGHT_MIN_KG, WEIGHT_MAX_KG, 70) * 10) / 10;
+    const isEmpty = ui.weightKg === null || ui.weightKg === undefined || ui.weightKg === '';
+    const w = isEmpty ? null : Math.round(clampNum(ui.weightKg, WEIGHT_MIN_KG, WEIGHT_MAX_KG, tgt) * 10) / 10;
+    const color = isEmpty ? '#9a9aa3' : w < tgt - 10 ? '#38bdf8' : w >= tgt + 20 ? '#ef4444' : w >= tgt + 6 ? '#fbbf24' : '#b8cc72';
     const customWP = Array.isArray(es.weight.presets) && es.weight.presets.length > 0 ? es.weight.presets : null;
     const presets = customWP || [
       Math.max(WEIGHT_MIN_KG, Math.round((tgt - 10) * 10) / 10),
-      Math.round(w * 10) / 10,
+      Math.round((isEmpty ? tgt : w) * 10) / 10,
       Math.min(WEIGHT_MAX_KG, Math.round((tgt + 14) * 10) / 10)
     ];
     const fastingOn = !ui.weightContext.includes('afterMeal');
@@ -549,24 +833,7 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
     return `
       <div class="${wrapCls}">
         <!-- Glass Scale Hero Stage -->
-        <div class="v2-hero-stage p-3 flex items-center justify-between gap-2">
-          ${renderWeightCharacterSvg(w, tgt, tr('kgUnit'))}
-          <div class="flex-1 min-w-0 flex flex-col items-start gap-2 pr-1">
-            <div>
-              <div class="text-[11px] font-medium text-[var(--muted-foreground)]">${uk ? 'Вага тіла' : 'Body weight'}</div>
-              <div class="flex items-baseline gap-1 mt-0.5">
-                <span class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none">${w.toFixed(1)}</span>
-                <span class="text-xs font-bold text-[var(--muted-foreground)]">${tr('kgUnit')}</span>
-              </div>
-              <div class="text-[11px] font-semibold mt-0.5 tabular-nums" style="color:${color}">${uk ? 'Ціль:' : 'Goal:'} ${tgt.toFixed(1)} ${tr('kgUnit')} (${deltaStr})</div>
-            </div>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:${color}22;border-color:${color}66">
-              <i class="w-2 h-2 rounded-full" style="background:${color}"></i>
-              <span>${label}</span>
-            </span>
-            <button type="button" data-action="qa-weight-set" data-weight="${tgt}" class="px-3 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold tabular-nums cursor-pointer">${tgt.toFixed(1)} ${tr('kgUnit')}</button>
-          </div>
-        </div>
+        <div id="qa-hero-stage" class="v2-hero-stage p-3 flex items-center justify-between gap-2">${renderQaHeroStage('weight')}</div>
 
         <!-- Quick Presets -->
         <div class="space-y-1.5">
@@ -576,7 +843,7 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
           </div>
           <div class="grid grid-cols-3 gap-2">
             ${presets.map((pv, i) => {
-              const on = customWP ? Math.abs(w - pv) < 0.05 : i === 1;
+              const on = !isEmpty && (customWP ? Math.abs(w - pv) < 0.05 : i === 1);
               return `<button type="button" data-action="qa-weight-set" data-weight="${pv}" class="py-2 rounded-2xl border text-xs font-extrabold tabular-nums cursor-pointer transition"
                 style="${on ? `background:${color}24;border-color:${color};color:var(--foreground)` : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">${Number(pv).toFixed(1)} ${tr('kgUnit')}</button>`;
             }).join('')}
@@ -589,7 +856,7 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
           <div class="h-[44px] px-1.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-1">
             <button type="button" data-action="qa-weight-step" data-delta="-1" class="px-2.5 h-8 rounded-xl bg-[var(--card)] text-[11px] font-extrabold tabular-nums cursor-pointer">−1</button>
             <button type="button" data-action="qa-weight-step" data-delta="-0.1" class="px-2.5 h-8 rounded-xl bg-[var(--card)] text-[11px] font-extrabold tabular-nums cursor-pointer">−0.1</button>
-            <input id="qa-weight-kg" type="number" step="0.1" min="${WEIGHT_MIN_KG}" max="${WEIGHT_MAX_KG}" value="${w.toFixed(1)}" class="w-full text-center font-extrabold text-sm bg-transparent tabular-nums focus:outline-none min-w-0" />
+            <input id="qa-weight-kg" type="number" step="0.1" min="${WEIGHT_MIN_KG}" max="${WEIGHT_MAX_KG}" value="${isEmpty ? '' : w.toFixed(1)}" placeholder="${tgt.toFixed(1)}" class="w-full text-center font-extrabold text-sm bg-transparent tabular-nums focus:outline-none min-w-0" />
             <button type="button" data-action="qa-weight-step" data-delta="0.1" class="px-2.5 h-8 rounded-xl bg-[var(--card)] text-[11px] font-extrabold tabular-nums cursor-pointer">+0.1</button>
             <button type="button" data-action="qa-weight-step" data-delta="1" class="px-2.5 h-8 rounded-xl bg-[var(--card)] text-[11px] font-extrabold tabular-nums cursor-pointer">+1</button>
           </div>
@@ -610,34 +877,15 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
   }
 
   if (cat === 'spo2') {
-    const v = Math.max(50, Math.min(100, Math.round(Number(ui.spo2Val) || 98)));
-    const p = Math.max(30, Math.min(220, Math.round(Number(ui.spo2Pulse) || 72)));
-    const cls = classifySpo2(v);
-    const color = v < 91 ? '#ef4444' : v <= 94 ? '#fbbf24' : '#b8cc72';
-    const label = v < 91 ? (uk ? 'Гіпоксія' : 'Low') : v <= 94 ? (uk ? 'Знижена' : 'Borderline') : tr('spo2Zones')[cls.key].replace(/\s*\(.+\)/, '');
+    const isEmpty = ui.spo2Val === null || ui.spo2Val === undefined || ui.spo2Val === '';
+    const v = isEmpty ? null : Math.max(50, Math.min(100, Math.round(Number(ui.spo2Val))));
+    const p = (ui.spo2Pulse === null || ui.spo2Pulse === undefined || ui.spo2Pulse === '') ? null : Math.max(30, Math.min(220, Math.round(Number(ui.spo2Pulse))));
     const restOn = !ui.spo2Context.includes('activity');
 
     return `
       <div class="${wrapCls}">
         <!-- Glass Pulse Oximeter Hero Stage -->
-        <div class="v2-hero-stage p-3 flex items-center justify-between gap-2">
-          ${renderSpo2CharacterSvg(v)}
-          <div class="flex-1 min-w-0 flex flex-col items-start gap-2 pr-1">
-            <div>
-              <div class="text-[11px] font-medium text-[var(--muted-foreground)]">${uk ? 'Сатурація (SpO₂)' : 'Saturation (SpO₂)'}</div>
-              <div class="flex items-baseline gap-0.5 mt-0.5">
-                <span class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none">${v}</span>
-                <span class="text-sm font-bold text-[var(--muted-foreground)]">%</span>
-              </div>
-              <div class="text-[11px] font-semibold mt-0.5 tabular-nums" style="color:${color}">${uk ? 'Пульс' : 'Pulse'} ${p} ${tr('bpm')}</div>
-            </div>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:${color}22;border-color:${color}66">
-              <i class="w-2 h-2 rounded-full" style="background:${color}"></i>
-              <span>${label}</span>
-            </span>
-            <button type="button" data-action="qa-spo2-preset" data-val="98" class="px-3 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold tabular-nums cursor-pointer">98%</button>
-          </div>
-        </div>
+        <div id="qa-hero-stage" class="v2-hero-stage p-3 flex items-center justify-between gap-2">${renderQaHeroStage('spo2')}</div>
 
         <!-- Quick Presets -->
         <div class="space-y-1.5">
@@ -647,7 +895,7 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
           </div>
           <div class="grid grid-cols-3 gap-2">
             ${(es.spo2.presets || [92, 96, 98]).map(pv => {
-              const on = v === pv;
+              const on = !isEmpty && v === pv;
               const pc = pv <= 94 ? '#fbbf24' : '#b8cc72';
               return `<button type="button" data-action="qa-spo2-preset" data-val="${pv}" class="py-2 rounded-2xl border text-xs font-extrabold tabular-nums cursor-pointer transition"
                 style="${on ? `background:${pc}24;border-color:${pc};color:var(--foreground)` : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">${pv}%</button>`;
@@ -661,7 +909,7 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
             <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${uk ? 'Сатурація (%)' : 'SpO₂ (%)'}</div>
             <div class="h-[42px] px-1.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-1">
               <button type="button" data-action="qa-spo2-step" data-delta="-1" class="w-8 h-8 rounded-xl bg-[var(--card)] inline-flex items-center justify-center text-sm font-bold cursor-pointer">−</button>
-              <input id="qa-spo2-val" type="number" min="50" max="100" value="${v}" class="w-full text-center font-extrabold text-sm bg-transparent tabular-nums focus:outline-none" />
+              <input id="qa-spo2-val" type="number" min="50" max="100" value="${isEmpty ? '' : v}" placeholder="98" class="w-full text-center font-extrabold text-sm bg-transparent tabular-nums focus:outline-none" />
               <button type="button" data-action="qa-spo2-step" data-delta="1" class="w-8 h-8 rounded-xl bg-[var(--card)] inline-flex items-center justify-center text-sm font-bold cursor-pointer">+</button>
             </div>
           </div>
@@ -669,7 +917,7 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
             <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${uk ? 'Пульс (уд/хв)' : 'Pulse (bpm)'}</div>
             <div class="h-[42px] px-1.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-1">
               <button type="button" data-action="qa-spo2-pulse-step" data-delta="-1" class="w-8 h-8 rounded-xl bg-[var(--card)] inline-flex items-center justify-center text-sm font-bold cursor-pointer">−</button>
-              <input id="qa-spo2-pulse" type="number" min="30" max="220" value="${p}" class="w-full text-center font-extrabold text-sm bg-transparent tabular-nums focus:outline-none" />
+              <input id="qa-spo2-pulse" type="number" min="30" max="220" value="${p === null ? '' : p}" placeholder="72" class="w-full text-center font-extrabold text-sm bg-transparent tabular-nums focus:outline-none" />
               <button type="button" data-action="qa-spo2-pulse-step" data-delta="1" class="w-8 h-8 rounded-xl bg-[var(--card)] inline-flex items-center justify-center text-sm font-bold cursor-pointer">+</button>
             </div>
           </div>
@@ -708,24 +956,7 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
     return `
       <div class="${wrapCls}">
         <!-- Glass Food Plate Hero Stage -->
-        <div class="v2-hero-stage p-3 flex items-center justify-between gap-2">
-          ${renderFoodCharacterSvg(k, p, c, fib)}
-          <div class="flex-1 min-w-0 flex flex-col items-start gap-1.5 pr-1">
-            <div>
-              <div class="text-[11px] font-medium text-[var(--muted-foreground)]">${uk ? 'Тарілка · Всього' : 'Plate · Total'}</div>
-              <div class="flex items-baseline gap-1 mt-0.5">
-                <span id="qa-food-hero-kcal" class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none">${k}</span>
-                <span class="text-xs font-bold text-[var(--muted-foreground)]">${tr('kcal')}</span>
-              </div>
-              <div id="qa-food-hero-macros" class="text-[10.5px] font-semibold mt-0.5 tabular-nums truncate" style="color:${color}">${tr('prot')} ${p}${uk ? 'г' : 'g'} · ${tr('carb')} ${c}${uk ? 'г' : 'g'} · ${uk ? 'Влк' : 'Fib'} ${fib}${uk ? 'г' : 'g'}</div>
-            </div>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:${color}22;border-color:${color}66">
-              <i class="w-2 h-2 rounded-full" style="background:${color}"></i>
-              <span class="truncate">${label}</span>
-            </span>
-            <div class="text-[10px] text-[var(--muted-foreground)]">${uk ? 'Ліміт тарілки: ' : 'Plate limit: '}<strong class="text-[var(--foreground)]">${plateLimit} ${tr('kcal')}</strong></div>
-          </div>
-        </div>
+        <div id="qa-hero-stage" class="v2-hero-stage p-3 flex items-center justify-between gap-2">${renderQaHeroStage('food')}</div>
 
         <!-- Quick Kcal Presets -->
         <div class="space-y-1.5">
@@ -735,7 +966,7 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
           </div>
           <div class="grid ${kcalPresets.length <= 3 ? 'grid-cols-3' : kcalPresets.length === 4 ? 'grid-cols-4' : 'grid-cols-5'} gap-1.5">
             ${kcalPresets.map(v => {
-              const on = Math.abs(k - v) <= 35;
+              const on = k > 0 && Math.abs(k - v) <= 35;
               return `<button type="button" data-action="qa-food-kcal" data-kcal="${v}" class="py-2 rounded-xl border text-xs font-extrabold tabular-nums cursor-pointer transition"
                 style="${on ? `background:${color}24;border-color:${color};color:var(--foreground)` : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">${v}</button>`;
             }).join('')}
@@ -823,71 +1054,32 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
   }
 
   if (cat === 'mood') {
-    const daySt = getDayStats(ui.selectedDate);
-    const todayMoodEntries = daySt.byCat.mood || [];
-    const todayLevels = todayMoodEntries.map(e => moodLevelFromPleasant(e.moodPleasant));
-    const todayColors = todayLevels.map(l => (MOOD_V2_THEMES[l] || MOOD_V2_THEMES[3]).color);
-    const selLvl = Math.max(1, Math.min(5, Number(ui.moodLevel) || 4));
-    const latestLvl = todayLevels.length ? todayLevels[todayLevels.length - 1] : null;
-    const isEmpty = todayLevels.length === 0;
-    const theme = MOOD_V2_THEMES[isEmpty ? selLvl : latestLvl] || MOOD_V2_THEMES[4];
-    const fillPct = Math.round((Math.min(todayLevels.length, 3) / 3) * 100);
-    const recentCols = todayColors.slice(-3);
-    const barBg = recentCols.length === 0
-      ? 'rgba(154,154,163,0.22)'
-      : recentCols.length === 1
-      ? recentCols[0]
-      : `linear-gradient(90deg, ${recentCols.join(', ')})`;
-
+    const isEmpty = ui.moodLevel === null || ui.moodLevel === undefined;
+    const selLvl = isEmpty ? null : Math.max(1, Math.min(5, Number(ui.moodLevel)));
     const moodTriggers = es.mood.triggers || MOOD_TRIGGERS.slice(0, 6);
-    const eVal = clampNum(ui.moodEnergy, 1, 10, 5.5);
-    const pVal = clampNum(ui.moodPleasant, 1, 10, 7.8);
-    const touchLabel = moodFromCoords(eVal, pVal, store.state.lang);
-    const touchColor = moodColorFromCoords(eVal, pVal);
+    const hasCoords = ui.moodEnergy !== null && ui.moodEnergy !== undefined && ui.moodPleasant !== null && ui.moodPleasant !== undefined;
+    const eVal = hasCoords ? clampNum(ui.moodEnergy, 1, 10, 5.5) : 5.5;
+    const pVal = hasCoords ? clampNum(ui.moodPleasant, 1, 10, 5.5) : 5.5;
+    const touchLabel = hasCoords ? moodFromCoords(eVal, pVal, store.state.lang) : (uk ? 'Оберіть на полі' : 'Tap the pad');
+    const touchColor = hasCoords ? moodColorFromCoords(eVal, pVal) : '#9a9aa3';
     const dotX = Math.max(4, Math.min(96, ((pVal - 1) / 9) * 100));
     const dotY = Math.max(6, Math.min(94, (1 - (eVal - 1) / 9) * 100));
 
     return `
       <div class="${wrapCls}">
         <!-- Glass Human Mood Character Hero Stage -->
-        <div class="v2-hero-stage p-3 flex items-center justify-between gap-2">
-          ${renderMoodCharacterSvg(selLvl, todayColors, latestLvl, theme.sparkles)}
-          <div class="flex-1 min-w-0 flex flex-col items-start gap-1.5 pr-1">
-            <div class="w-full flex items-center justify-between gap-1">
-              <span class="text-[11px] font-medium text-[var(--muted-foreground)]">${uk ? 'Сьогодні' : 'Today'}</span>
-              <span class="text-[10.5px] font-bold tabular-nums" style="color:${theme.color}">${fillPct}% · ${Math.min(todayLevels.length, 3)}/3</span>
-            </div>
-            <div class="flex items-baseline gap-1">
-              <span class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none">${isEmpty ? '—' : latestLvl}</span>
-              <span class="text-xs font-bold text-[var(--muted-foreground)]">/ 5</span>
-            </div>
-            <div class="text-[10.5px] font-semibold truncate" style="color:${theme.color}">${uk ? theme.subUk : theme.subEn}</div>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:${theme.pillBg};border-color:${theme.pillBorder}">
-              <i class="w-2 h-2 rounded-full" style="background:${theme.color}"></i>
-              <span>${uk ? theme.uk : theme.en}</span>
-            </span>
-            <div class="w-full space-y-1 pt-0.5">
-              <div class="flex items-center justify-between text-[10px]">
-                <span class="flex items-center gap-1">
-                  ${todayColors.slice(-5).map(col => `<i class="w-2 h-2 rounded-full inline-block" style="background:${col}"></i>`).join('') || `<span class="text-[var(--muted-foreground)]">0 ${uk ? 'записів' : 'entries'}</span>`}
-                </span>
-                <span class="font-semibold tabular-nums" style="color:${theme.color}">${todayLevels.length} ${uk ? 'зап.' : 'log'}</span>
-              </div>
-              <div class="w-full h-1.5 rounded-full" style="background:${barBg}"></div>
-            </div>
-          </div>
-        </div>
+        <div id="qa-hero-stage" class="v2-hero-stage p-3 flex items-center justify-between gap-2">${renderQaHeroStage('mood')}</div>
 
         <!-- 5 Mood Preset Buttons -->
         <div class="space-y-1.5">
           <div class="flex items-center justify-between text-[11px]">
             <span class="font-semibold text-[var(--muted-foreground)]">${uk ? 'Оберіть настрій' : 'Choose mood'}</span>
-            ${renderCustomizeLink('mood', (MOOD_V2_THEMES[selLvl] || MOOD_V2_THEMES[4]).color)}
+            ${renderCustomizeLink('mood', (!isEmpty ? (MOOD_V2_THEMES[selLvl] || MOOD_V2_THEMES[4]).color : '#b8cc72'))}
           </div>
           <div class="grid grid-cols-5 gap-1.5">
             ${[1, 2, 3, 4, 5].map(lvl => {
               const t = MOOD_V2_THEMES[lvl];
-              const on = selLvl === lvl;
+              const on = !isEmpty && selLvl === lvl;
               return `<button type="button" data-action="qa-mood-level" data-level="${lvl}" class="py-2 px-0.5 rounded-2xl border flex flex-col items-center justify-center gap-1 text-[10px] font-bold cursor-pointer transition active:scale-95"
                 style="${on ? `background:${t.pillBg};border-color:${t.color};color:var(--foreground)` : 'background:var(--background);border-color:var(--border);color:var(--muted-foreground)'}">
                 ${renderMoodMiniIcon(lvl, on ? t.color : 'currentColor')}
@@ -899,8 +1091,7 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
 
         <!-- Touch Emotions 2D Pad (Energy × Pleasantness) -->
         <div class="space-y-1.5">
-          <div class="flex items-center justify-between gap-2 text-[11px]">
-            <span class="font-semibold text-[var(--muted-foreground)]">${tr('moodTouchTitle')}</span>
+          <div class="flex items-center justify-end gap-2 text-[11px]">
             <span id="mood-2d-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold truncate" style="background:${touchColor}24;color:${touchColor}">${esc(touchLabel)}</span>
           </div>
           <div id="mood-2d-grid" role="application" aria-label="${tr('moodTouchTitle')}"
@@ -917,8 +1108,8 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
             <span class="absolute bottom-2 left-1/2 -translate-x-1/2 text-[10.5px] font-medium text-white/75 pointer-events-none whitespace-nowrap">${tr('moodLowE')}</span>
             <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10.5px] font-medium text-white/75 pointer-events-none">${tr('moodUnpl')}</span>
             <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10.5px] font-medium text-white/75 pointer-events-none">${tr('moodPl')}</span>
-            <div id="mood-2d-dot" class="absolute w-6 h-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-lg pointer-events-none transition-[transform] duration-75"
-              style="left:${dotX.toFixed(1)}%;top:${dotY.toFixed(1)}%;background:${touchColor}"></div>
+            <div id="mood-2d-dot" class="absolute w-6 h-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-lg pointer-events-none transition-[transform,opacity] duration-75"
+              style="left:${dotX.toFixed(1)}%;top:${dotY.toFixed(1)}%;background:${touchColor};opacity:${hasCoords ? '1' : '0'}"></div>
           </div>
         </div>
 
@@ -959,6 +1150,7 @@ export function renderQuickAddModal() {
   const cat = ui.qaCat;
   const isEdit = Boolean(ui.editingId);
   const uk = store.state.lang === 'uk';
+  const compactFooter = isV32CompactFooterCat(cat);
 
   return `
     <div class="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" data-action="close-modal-bg">
@@ -970,11 +1162,15 @@ export function renderQuickAddModal() {
         <div class="px-4 pt-3">${renderCategoryPillsBar(cat)}</div>
         <div class="p-4 overflow-y-auto space-y-3">
           ${renderQuickAddFormBody(cat)}
-          <input id="qa-note" type="text" value="${esc(ui.qaNote)}" placeholder="${getNotePlaceholder(cat, uk)}" class="w-full h-[42px] px-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-xs focus:outline-none" />
+          ${compactFooter ? '' : `<input id="qa-note" type="text" value="${esc(ui.qaNote)}" placeholder="${getNotePlaceholder(cat, uk)}" class="w-full h-[42px] px-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-xs focus:outline-none" />`}
         </div>
-        <div class="px-4 py-3 border-t border-[var(--border)] flex items-center gap-2">
-          <button type="button" data-action="close-modal" class="min-h-[42px] px-4 py-2 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs font-semibold cursor-pointer">${tr('cancel')}</button>
-          <button type="button" data-action="save-qa" class="flex-1 min-h-[44px] px-5 py-2 rounded-full text-sm font-extrabold hover:opacity-90 cursor-pointer" style="background:var(--ed-matcha);color:#1c1c1e">${tr('save')}</button>
+        <div class="px-4 py-3 border-t border-[var(--border)]">
+          ${compactFooter
+            ? renderCompactTimeSaveBar(uk, isEdit, 'close-modal')
+            : `<div class="flex items-center gap-2">
+                <button type="button" data-action="close-modal" class="min-h-[42px] px-4 py-2 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs font-semibold cursor-pointer">${tr('cancel')}</button>
+                <button type="button" data-action="save-qa" class="flex-1 min-h-[44px] px-5 py-2 rounded-full text-sm font-extrabold hover:opacity-90 cursor-pointer" style="background:var(--ed-matcha);color:#1c1c1e">${tr('save')}</button>
+              </div>`}
         </div>
       </div>
     </div>
@@ -986,6 +1182,7 @@ export function renderWidgetScreenInner() {
   const c = CAT_MAP[cat] || CAT_MAP.food;
   const isEdit = Boolean(ui.editingId);
   const uk = store.state.lang === 'uk';
+  const compactFooter = isV32CompactFooterCat(cat);
 
   return `
     <!-- Dedicated Widget Page Header (Centered Title) -->
@@ -998,18 +1195,20 @@ export function renderWidgetScreenInner() {
       <div></div>
     </div>
 
-    <!-- Artorias v2 Single-Screen Form Card -->
+    <!-- Single-Screen Form Card -->
     <section class="ws-card ed-card bg-[var(--card)] border border-[var(--border)] flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
-      <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3">
+      <div class="flex-1 min-h-0 ${compactFooter ? 'flex flex-col' : 'space-y-3'} overflow-y-auto no-scrollbar">
         ${renderQuickAddFormBody(cat, true)}
       </div>
-      <div class="shrink-0 flex flex-col gap-2 pt-2 border-t border-[var(--border)]/60">
-        <input id="qa-note" type="text" value="${esc(ui.qaNote)}" placeholder="${getNotePlaceholder(cat, uk)}" class="w-full h-[42px] px-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-xs focus:outline-none" />
-        <div class="flex items-center gap-2">
-          ${isEdit ? `<button type="button" data-action="cancel-widget-edit" class="min-h-[44px] px-4 py-2 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs font-semibold cursor-pointer">${tr('cancel')}</button>` : ''}
-          <button type="button" data-action="save-qa" class="flex-1 min-h-[46px] px-5 py-2.5 rounded-full text-sm font-extrabold hover:opacity-90 cursor-pointer" style="background:var(--ed-matcha);color:#1c1c1e">${tr('save')}</button>
-        </div>
-      </div>
+      ${compactFooter
+        ? `<div class="shrink-0 pt-1">${renderCompactTimeSaveBar(uk, isEdit, 'cancel-widget-edit')}</div>`
+        : `<div class="shrink-0 flex flex-col gap-2 pt-2 border-t border-[var(--border)]/60">
+            <input id="qa-note" type="text" value="${esc(ui.qaNote)}" placeholder="${getNotePlaceholder(cat, uk)}" class="w-full h-[42px] px-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-xs focus:outline-none" />
+            <div class="flex items-center gap-2">
+              ${isEdit ? `<button type="button" data-action="cancel-widget-edit" class="min-h-[44px] px-4 py-2 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs font-semibold cursor-pointer">${tr('cancel')}</button>` : ''}
+              <button type="button" data-action="save-qa" class="flex-1 min-h-[46px] px-5 py-2.5 rounded-full text-sm font-extrabold hover:opacity-90 cursor-pointer" style="background:var(--ed-matcha);color:#1c1c1e">${tr('save')}</button>
+            </div>
+          </div>`}
     </section>
   `;
 }
@@ -1023,6 +1222,7 @@ export function renderAddScreenInner() {
   const cat = ui.qaCat || 'water';
   const isEdit = Boolean(ui.editingId);
   const uk = store.state.lang === 'uk';
+  const compactFooter = isV32CompactFooterCat(cat);
 
   return `
     <!-- Dedicated Add Entry Page Header (Centered Title) -->
@@ -1032,19 +1232,21 @@ export function renderAddScreenInner() {
       <div></div>
     </div>
 
-    <!-- Artorias v2 Single-Screen Form Card -->
+    <!-- Single-Screen Form Card -->
     <section class="ws-card ed-card bg-[var(--card)] border border-[var(--border)] flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
       ${renderCategoryPillsBar(cat)}
-      <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-3">
+      <div class="flex-1 min-h-0 ${compactFooter ? 'flex flex-col' : 'space-y-3'} overflow-y-auto no-scrollbar">
         ${renderQuickAddFormBody(cat, true)}
       </div>
-      <div class="shrink-0 flex flex-col gap-2 pt-2 border-t border-[var(--border)]/60">
-        <input id="qa-note" type="text" value="${esc(ui.qaNote)}" placeholder="${getNotePlaceholder(cat, uk)}" class="w-full h-[42px] px-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-xs focus:outline-none" />
-        <div class="flex items-center gap-2">
-          ${isEdit ? `<button type="button" data-action="close-add-screen" class="min-h-[44px] px-4 py-2 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs font-semibold cursor-pointer">${tr('cancel')}</button>` : ''}
-          <button type="button" data-action="save-qa" class="flex-1 min-h-[46px] px-5 py-2.5 rounded-full text-sm font-extrabold hover:opacity-90 cursor-pointer" style="background:var(--ed-matcha);color:#1c1c1e">${tr('save')}</button>
-        </div>
-      </div>
+      ${compactFooter
+        ? `<div class="shrink-0 pt-1">${renderCompactTimeSaveBar(uk, isEdit, 'close-add-screen')}</div>`
+        : `<div class="shrink-0 flex flex-col gap-2 pt-2 border-t border-[var(--border)]/60">
+            <input id="qa-note" type="text" value="${esc(ui.qaNote)}" placeholder="${getNotePlaceholder(cat, uk)}" class="w-full h-[42px] px-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-xs focus:outline-none" />
+            <div class="flex items-center gap-2">
+              ${isEdit ? `<button type="button" data-action="close-add-screen" class="min-h-[44px] px-4 py-2 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs font-semibold cursor-pointer">${tr('cancel')}</button>` : ''}
+              <button type="button" data-action="save-qa" class="flex-1 min-h-[46px] px-5 py-2.5 rounded-full text-sm font-extrabold hover:opacity-90 cursor-pointer" style="background:var(--ed-matcha);color:#1c1c1e">${tr('save')}</button>
+            </div>
+          </div>`}
     </section>
   `;
 }

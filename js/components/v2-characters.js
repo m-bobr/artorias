@@ -6,24 +6,33 @@ const safeNum = (v, fb = 0) => {
   return Number.isFinite(n) ? n : fb;
 };
 
-// 1. Water Measuring Beaker (0..250 ml scale)
-export function renderWaterCharacterSvg(ml = 150, mlUnit = 'мл') {
+// 1. Water Measuring Beaker (v3.2 — dynamic daily goal scale, drink color tint, overflow face & slosh group)
+export function renderWaterCharacterSvg(ml = 0, mlUnit = 'мл', maxMl = 2100, drinkTheme = null) {
+  const scaleMax = Math.max(50, Math.round(safeNum(maxMl, 2100)));
   const val = Math.max(0, Math.round(safeNum(ml, 0)));
-  const clamped = Math.min(250, val);
-  const waterY = (153 - (clamped / 250) * 120).toFixed(1);
-  const waterH = Math.max(0, 157 - Number(waterY)).toFixed(1);
-  const showWave = clamped > 0;
-  const b1 = clamped >= 60, b2 = clamped >= 90, b3 = clamped >= 30;
-  const face = val <= 0 ? 'thirsty' : val <= 75 ? 'sip' : val <= 175 ? 'happy' : 'joy';
+  const fillRatio = Math.min(1, val / scaleMax);
+  const isOverflow = val > scaleMax;
+  const waterY = 153 - fillRatio * 129;
+  const waterH = Math.max(0, 175 - waterY);
+  const showWave = fillRatio > 0;
+  const b1 = fillRatio >= 0.25, b2 = fillRatio >= 0.40, b3 = fillRatio >= 0.12;
+  const topHex = drinkTheme?.topHex || '#38bdf8';
+  const botHex = drinkTheme?.botHex || '#0284c7';
+  const waveHex = drinkTheme?.waveHex || '#7dd3fc';
+  const face = val <= 0 ? 'thirsty' : isOverflow ? 'overflow' : val <= scaleMax * 0.35 ? 'sip' : val < scaleMax ? 'happy' : 'joy';
 
-  const ticks = [
-    { v: 250, y: 33, lbl: `250 ${mlUnit}`, baseW: 1.6, baseFill: '#f5f5f7', baseFw: 700, ry: 23, rh: 20, x2: 124, fs: 9.5 },
-    { v: 200, y: 57, lbl: '200', baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600, ry: 47, rh: 20, x2: 122, fs: 9.5 },
-    { v: 150, y: 81, lbl: '150', baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600, ry: 71, rh: 20, x2: 123, fs: 9.5 },
-    { v: 100, y: 105, lbl: '100', baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600, ry: 95, rh: 20, x2: 121, fs: 9.5 },
-    { v: 50, y: 129, lbl: '50', baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600, ry: 119, rh: 16, x2: 120, fs: 9.5 },
-    { v: 25, y: 141, lbl: '25', baseW: 1.2, baseFill: '#9a9aa3', baseFw: 600, ry: 135, rh: 16, x2: 118, fs: 9 }
+  const tickDefs = [
+    { f: 1.0, y: 33, ry: 23, rh: 20, x2: 124, fs: scaleMax >= 1000 ? 9 : 9.5, baseW: 1.6, baseFill: 'var(--foreground)', baseFw: 700, showUnit: true },
+    { f: 0.8, y: 57, ry: 47, rh: 20, x2: 122, fs: 9.5, baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600 },
+    { f: 0.6, y: 81, ry: 71, rh: 20, x2: 123, fs: 9.5, baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600 },
+    { f: 0.4, y: 105, ry: 95, rh: 20, x2: 121, fs: 9.5, baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600 },
+    { f: 0.2, y: 129, ry: 119, rh: 16, x2: 120, fs: 9.5, baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600 },
+    { f: 0.1, y: 141, ry: 135, rh: 16, x2: 118, fs: 9, baseW: 1.2, baseFill: '#9a9aa3', baseFw: 600 }
   ];
+  const ticks = tickDefs.map(td => {
+    const tv = Math.max(1, Math.round(scaleMax * td.f));
+    return { ...td, v: tv, lbl: td.showUnit ? `${tv} ${mlUnit}` : `${tv}` };
+  });
 
   const faceHtml = face === 'thirsty'
     ? `<g>
@@ -53,6 +62,14 @@ export function renderWaterCharacterSvg(ml = 150, mlUnit = 'мл') {
         <ellipse cx="56" cy="101" rx="4" ry="2.4" fill="#fb7185" fill-opacity="0.55"/>
         <ellipse cx="96" cy="101" rx="4" ry="2.4" fill="#fb7185" fill-opacity="0.55"/>
       </g>`
+    : face === 'overflow'
+    ? `<g>
+        <path d="M60 91 L68 99 M68 91 L60 99" stroke="#082f49" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M84 91 L92 99 M92 91 L84 99" stroke="#082f49" stroke-width="2.6" stroke-linecap="round"/>
+        <ellipse cx="76" cy="107" rx="4.5" ry="3.2" fill="#082f49"/>
+        <ellipse cx="56" cy="101" rx="4.2" ry="2.5" fill="#ef4444" fill-opacity="0.65"/>
+        <ellipse cx="96" cy="101" rx="4.2" ry="2.5" fill="#ef4444" fill-opacity="0.65"/>
+      </g>`
     : `<g>
         <path d="M59 96 Q64 90 69 96" stroke="#082f49" stroke-width="2.6" stroke-linecap="round" fill="none"/>
         <path d="M83 96 Q88 90 93 96" stroke="#082f49" stroke-width="2.6" stroke-linecap="round" fill="none"/>
@@ -64,12 +81,12 @@ export function renderWaterCharacterSvg(ml = 150, mlUnit = 'мл') {
         <path d="M127 24 L128.5 27.5 L132 29 L128.5 30.5 L127 34 L125.5 30.5 L122 29 L125.5 27.5 Z" fill="#7dd3fc"/>
       </g>`;
 
-  return `<svg class="w-[144px] h-[138px] sm:w-[160px] sm:h-[154px] shrink-0" viewBox="0 0 176 170" fill="none" role="img" aria-label="Water beaker ${val} ${mlUnit}">
+  return `<svg id="qa-v32-svg" data-v32-cat="water" class="h-full max-h-[250px] w-auto max-w-full cursor-ns-resize" viewBox="0 0 184 170" fill="none" role="img" aria-label="Water beaker ${val} ${mlUnit}">
     <defs>
       <clipPath id="v2w-clip"><path d="M35 22 L117 22 L111 142 C110.4 148.5 105.5 153 99 153 L53 153 C46.5 153 41.6 148.5 41 142 Z"/></clipPath>
       <linearGradient id="v2w-grad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.95"/>
-        <stop offset="100%" stop-color="#0284c7" stop-opacity="0.98"/>
+        <stop offset="0%" stop-color="${topHex}" stop-opacity="0.95"/>
+        <stop offset="100%" stop-color="${botHex}" stop-opacity="0.98"/>
       </linearGradient>
       <linearGradient id="v2w-sheen" x1="0" y1="0" x2="1" y2="0">
         <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
@@ -77,14 +94,16 @@ export function renderWaterCharacterSvg(ml = 150, mlUnit = 'мл') {
         <stop offset="100%" stop-color="#ffffff" stop-opacity="0.08"/>
       </linearGradient>
     </defs>
-    <ellipse cx="76" cy="157" rx="44" ry="5" fill="#0ea5e9" fill-opacity="0.16"/>
+    <ellipse cx="76" cy="157" rx="44" ry="5" fill="${val <= 0 ? '#9a9aa3' : topHex}" fill-opacity="${val <= 0 ? '0.08' : '0.18'}"/>
     <path d="M35 22 L117 22 L111 142 C110.4 148.5 105.5 153 99 153 L53 153 C46.5 153 41.6 148.5 41 142 Z" fill="#18181c"/>
     <g clip-path="url(#v2w-clip)">
-      <rect class="v2-liquid-transition" x="30" y="${waterY}" width="94" height="${waterH}" fill="url(#v2w-grad)"/>
-      ${showWave ? `<g class="v2-wave-transition" transform="translate(0, ${waterY})">
-        <path d="M30 0 Q53 -5 76 0 T122 0 L122 8 L30 8 Z" fill="#7dd3fc" fill-opacity="0.45"/>
-        <ellipse cx="76" cy="1" rx="42" ry="3" fill="#bae6fd" fill-opacity="0.35"/>
-      </g>` : ''}
+      <g id="liquid-slosh-group" transform="rotate(0.00 76 ${waterY.toFixed(1)})">
+        <rect id="v2w-rect" class="v2-liquid-transition" x="-30" y="${waterY.toFixed(1)}" width="212" height="${waterH.toFixed(1)}" fill="url(#v2w-grad)"/>
+        ${showWave ? `<g id="v2w-wave" transform="translate(0, ${waterY.toFixed(1)})">
+          <path d="M-30 0 Q3 -6 36 0 T102 0 T168 0 T212 0 L212 10 L-30 10 Z" fill="${waveHex}" fill-opacity="0.5"/>
+          <ellipse cx="76" cy="1" rx="70" ry="3.2" fill="#bae6fd" fill-opacity="0.35"/>
+        </g>` : ''}
+      </g>
       ${b1 ? '<circle class="cup-bubble" cx="55" cy="126" r="2.2" fill="#e0f2fe" fill-opacity="0.7"/>' : ''}
       ${b2 ? '<circle class="cup-bubble-2" cx="95" cy="116" r="1.6" fill="#e0f2fe" fill-opacity="0.6"/>' : ''}
       ${b3 ? '<circle class="cup-bubble" cx="67" cy="140" r="1.4" fill="#e0f2fe" fill-opacity="0.55"/>' : ''}
@@ -95,114 +114,154 @@ export function renderWaterCharacterSvg(ml = 150, mlUnit = 'мл') {
     <path d="M26 21 C31 21 34 23 35 28 L41 142 C41.6 148.5 46.5 153 53 153 L99 153 C105.5 153 110.4 148.5 111 142 L117 22 L35 22" stroke="#e2e8f0" stroke-opacity="0.62" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
     <ellipse cx="76" cy="22" rx="41" ry="4" stroke="#e2e8f0" stroke-opacity="0.35" stroke-width="1.4" fill="none"/>
     ${ticks.map(t => {
-      const act = t.v === clamped;
-      return `<g class="cursor-pointer" data-action="qa-water-ml" data-ml="${t.v}">
-        <rect x="105" y="${t.ry}" width="64" height="${t.rh}" fill="transparent"/>
-        <line x1="${106 + Math.round((t.v / 250) * 6)}" y1="${t.y}" x2="${t.x2}" y2="${t.y}" stroke="${act ? '#38bdf8' : '#9a9aa3'}" stroke-width="${act ? 2 : t.baseW}" stroke-linecap="round"/>
-        <text x="128" y="${t.y + 3}" fill="${act ? '#38bdf8' : t.baseFill}" font-size="${t.fs}" font-weight="${act ? 700 : t.baseFw}" font-variant-numeric="tabular-nums">${t.lbl}</text>
+      const act = fillRatio > 0 && Math.abs(fillRatio - t.f) < 0.08;
+      const actCol = isOverflow ? '#ef4444' : '#38bdf8';
+      return `<g class="cup-tick cursor-pointer" data-action="qa-water-tick" data-target-ml="${t.v}">
+        <rect x="105" y="${t.ry}" width="76" height="${t.rh}" fill="transparent"/>
+        <line x1="${106 + Math.round(t.f * 6)}" y1="${t.y}" x2="${t.x2}" y2="${t.y}" stroke="${act ? actCol : '#9a9aa3'}" stroke-width="${act ? 2 : t.baseW}" stroke-linecap="round"/>
+        <text x="128" y="${t.y + 3}" fill="${act ? actCol : t.baseFill}" font-size="${t.fs}" font-weight="${act ? 700 : t.baseFw}" font-variant-numeric="tabular-nums">${t.lbl}</text>
       </g>`;
     }).join('')}
   </svg>`;
 }
 
-// 2. Diuresis Measuring Beaker (0..250 ml, dynamic urine color)
-export function renderDiuresisCharacterSvg(ml = 150, colorHex = '#fef08a', isAlert = false, mlUnit = 'мл') {
+// 2. Diuresis Medical Urine Bag (v3.2 — dynamic daily goal scale, 8 urine colors, overflow face & slosh group)
+export function renderDiuresisCharacterSvg(ml = 0, colorOrObj = null, isAlert = false, mlUnit = 'мл', maxMl = 1500) {
+  const scaleMax = Math.max(50, Math.round(safeNum(maxMl, 1500)));
   const val = Math.max(0, Math.round(safeNum(ml, 0)));
-  const clamped = Math.min(250, val);
-  const liquidY = (153 - (clamped / 250) * 120).toFixed(1);
-  const liquidH = Math.max(0, 157 - Number(liquidY)).toFixed(1);
-  const col = colorHex || '#fef08a';
-  const darkInk = isAlert && (col === '#b91c1c' || col === '#f87171') ? '#fef2f2' : '#1c1917';
-  const face = val <= 0 ? 'empty' : isAlert ? 'alert' : val <= 75 ? 'small' : val <= 175 ? 'normal' : 'full';
+  const fillRatio = Math.min(1, val / scaleMax);
+  const isOverflow = val > scaleMax;
+  const liquidY = 128 - fillRatio * 96;
+  const liquidH = Math.max(0, 150 - liquidY);
+  const isObj = colorOrObj && typeof colorOrObj === 'object';
+  const topHex = isObj ? (colorOrObj.swatch || '#fef08a') : (colorOrObj || '#fef08a');
+  const botHex = isObj ? (colorOrObj.botHex || topHex) : topHex;
+  const waveHex = isObj ? (colorOrObj.waveHex || '#fef9c3') : '#fef9c3';
+  const darkInk = isAlert && (topHex === '#b91c1c' || topHex === '#f87171') ? '#fef2f2' : '#1c1917';
+  const face = val <= 0 ? 'empty' : isOverflow ? 'overflow' : isAlert ? 'alert' : val <= scaleMax * 0.35 ? 'small' : val < scaleMax ? 'normal' : 'full';
 
   const faceHtml = face === 'empty'
     ? `<g>
-        <path d="M59 95 Q64 98 69 95" stroke="#e2e8f0" stroke-width="2.2" stroke-linecap="round" fill="none"/>
-        <path d="M83 95 Q88 98 93 95" stroke="#e2e8f0" stroke-width="2.2" stroke-linecap="round" fill="none"/>
-        <path d="M71 107 L81 107" stroke="#9a9aa3" stroke-width="2" stroke-linecap="round"/>
+        <path d="M59 80 Q64 83 69 80" stroke="#e2e8f0" stroke-width="2.3" stroke-linecap="round" fill="none"/>
+        <path d="M83 80 Q88 83 93 80" stroke="#e2e8f0" stroke-width="2.3" stroke-linecap="round" fill="none"/>
+        <path d="M71 92 L81 92" stroke="#9a9aa3" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="57" cy="86" r="3" fill="#9c97d1" fill-opacity="0.32"/>
+        <circle cx="95" cy="86" r="3" fill="#9c97d1" fill-opacity="0.32"/>
       </g>`
     : face === 'small'
     ? `<g>
-        <circle cx="64" cy="95" r="3.4" fill="#e2e8f0"/>
-        <circle cx="88" cy="95" r="3.4" fill="#e2e8f0"/>
-        <circle cx="65.2" cy="93.8" r="1.1" fill="#18181c"/>
-        <circle cx="89.2" cy="93.8" r="1.1" fill="#18181c"/>
-        <path d="M71 105 Q76 109 81 105" stroke="#e2e8f0" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+        <circle cx="64" cy="80" r="3.4" fill="#e2e8f0"/>
+        <circle cx="88" cy="80" r="3.4" fill="#e2e8f0"/>
+        <circle cx="65.2" cy="78.8" r="1.1" fill="#18181c"/>
+        <circle cx="89.2" cy="78.8" r="1.1" fill="#18181c"/>
+        <path d="M71 90 Q76 94 81 90" stroke="#e2e8f0" stroke-width="2.2" stroke-linecap="round" fill="none"/>
       </g>`
     : face === 'normal'
     ? `<g>
-        <circle cx="64" cy="95" r="3.8" fill="#1c1917"/>
-        <circle cx="88" cy="95" r="3.8" fill="#1c1917"/>
-        <circle cx="65.3" cy="93.5" r="1.3" fill="#ffffff"/>
-        <circle cx="89.3" cy="93.5" r="1.3" fill="#ffffff"/>
-        <path d="M69 104 Q76 111 83 104" stroke="#1c1917" stroke-width="2.4" stroke-linecap="round" fill="none"/>
-        <ellipse cx="56" cy="101" rx="4" ry="2.4" fill="#fb7185" fill-opacity="0.45"/>
-        <ellipse cx="96" cy="101" rx="4" ry="2.4" fill="#fb7185" fill-opacity="0.45"/>
+        <circle cx="64" cy="80" r="3.8" fill="#1c1917"/>
+        <circle cx="88" cy="80" r="3.8" fill="#1c1917"/>
+        <circle cx="65.3" cy="78.5" r="1.3" fill="#ffffff"/>
+        <circle cx="89.3" cy="78.5" r="1.3" fill="#ffffff"/>
+        <path d="M69 89 Q76 96 83 89" stroke="#1c1917" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+        <ellipse cx="56" cy="86" rx="4" ry="2.4" fill="#fb7185" fill-opacity="0.45"/>
+        <ellipse cx="96" cy="86" rx="4" ry="2.4" fill="#fb7185" fill-opacity="0.45"/>
       </g>`
     : face === 'full'
     ? `<g>
-        <path d="M59 96 Q64 90 69 96" stroke="#1c1917" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-        <path d="M83 96 Q88 90 93 96" stroke="#1c1917" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-        <path d="M68 103 Q76 113 84 103 Z" fill="#1c1917"/>
-        <ellipse cx="55" cy="101" rx="4.2" ry="2.5" fill="#fb7185" fill-opacity="0.55"/>
-        <ellipse cx="97" cy="101" rx="4.2" ry="2.5" fill="#fb7185" fill-opacity="0.55"/>
-        <path d="M24 44 L26 49 L31 51 L26 53 L24 58 L22 53 L17 51 L22 49 Z" fill="#9c97d1"/>
+        <path d="M59 81 Q64 75 69 81" stroke="#1c1917" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+        <path d="M83 81 Q88 75 93 81" stroke="#1c1917" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+        <path d="M68 88 Q76 98 84 88 Z" fill="#1c1917"/>
+        <ellipse cx="55" cy="86" rx="4.2" ry="2.5" fill="#fb7185" fill-opacity="0.55"/>
+        <ellipse cx="97" cy="86" rx="4.2" ry="2.5" fill="#fb7185" fill-opacity="0.55"/>
+        <path d="M22 44 L24 49 L29 51 L24 53 L22 58 L20 53 L15 51 L20 49 Z" fill="#9c97d1"/>
+      </g>`
+    : face === 'overflow'
+    ? `<g>
+        <path d="M60 76 L68 84 M68 76 L60 84" stroke="#1c1917" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M84 76 L92 84 M92 76 L84 84" stroke="#1c1917" stroke-width="2.6" stroke-linecap="round"/>
+        <ellipse cx="76" cy="92" rx="4.5" ry="3.2" fill="#1c1917"/>
+        <ellipse cx="56" cy="86" rx="4.2" ry="2.5" fill="#ef4444" fill-opacity="0.65"/>
+        <ellipse cx="96" cy="86" rx="4.2" ry="2.5" fill="#ef4444" fill-opacity="0.65"/>
       </g>`
     : `<g>
-        <path d="M58 91 L68 94" stroke="${darkInk}" stroke-width="2.1" stroke-linecap="round"/>
-        <path d="M94 91 L84 94" stroke="${darkInk}" stroke-width="2.1" stroke-linecap="round"/>
-        <circle cx="64" cy="97" r="3.4" fill="${darkInk}"/>
-        <circle cx="88" cy="97" r="3.4" fill="${darkInk}"/>
-        <path d="M70 107 Q76 103 82 107" stroke="${darkInk}" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+        <path d="M58 76 L68 79" stroke="${darkInk}" stroke-width="2.1" stroke-linecap="round"/>
+        <path d="M94 76 L84 79" stroke="${darkInk}" stroke-width="2.1" stroke-linecap="round"/>
+        <circle cx="64" cy="82" r="3.4" fill="${darkInk}"/>
+        <circle cx="88" cy="82" r="3.4" fill="${darkInk}"/>
+        <path d="M70 92 Q76 88 82 92" stroke="${darkInk}" stroke-width="2.2" stroke-linecap="round" fill="none"/>
       </g>`;
 
-  const ticks = [
-    { v: 250, y: 33, lbl: `250 ${mlUnit}`, fs: 9.5, baseFill: '#f5f5f7', baseFw: 700, x2: 124 },
-    { v: 200, y: 57, lbl: '200', fs: 9.5, baseFill: '#9a9aa3', baseFw: 600, x2: 122 },
-    { v: 150, y: 81, lbl: '150', fs: 9.5, baseFill: '#9a9aa3', baseFw: 600, x2: 123 },
-    { v: 100, y: 105, lbl: '100', fs: 9.5, baseFill: '#9a9aa3', baseFw: 600, x2: 121 },
-    { v: 50, y: 129, lbl: '50', fs: 9.5, baseFill: '#9a9aa3', baseFw: 600, x2: 120 },
-    { v: 25, y: 141, lbl: '25', fs: 9, baseFill: '#9a9aa3', baseFw: 600, x2: 118 }
+  const tickDefs = [
+    { f: 1.0, y: 34, x2: 131, fs: scaleMax >= 1000 ? 9 : 9.5, baseW: 1.6, baseFill: 'var(--foreground)', baseFw: 700, showUnit: true },
+    { f: 0.8, y: 52, x2: 129, fs: 9.5, baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600 },
+    { f: 0.6, y: 70, x2: 130, fs: 9.5, baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600 },
+    { f: 0.4, y: 88, x2: 129, fs: 9.5, baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600 },
+    { f: 0.2, y: 106, x2: 129, fs: 9.5, baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600 },
+    { f: 0.1, y: 117, x2: 127, fs: 9, baseW: 1.2, baseFill: '#9a9aa3', baseFw: 600 }
   ];
+  const ticks = tickDefs.map(td => {
+    const tv = Math.max(1, Math.round(scaleMax * td.f));
+    return { ...td, v: tv, lbl: td.showUnit ? `${tv} ${mlUnit}` : `${tv}` };
+  });
 
-  return `<svg class="w-[144px] h-[138px] sm:w-[158px] sm:h-[146px] shrink-0" viewBox="0 0 176 170" fill="none" role="img" aria-label="Diuresis beaker ${val} ${mlUnit}">
+  return `<svg id="qa-v32-svg" data-v32-cat="diuresis" class="h-full max-h-[245px] w-auto max-w-full cursor-ns-resize" viewBox="0 0 196 184" fill="none" role="img" aria-label="Diuresis bag ${val} ${mlUnit}">
     <defs>
-      <clipPath id="v2d-clip"><path d="M35 22 L117 22 L111 142 C110.4 148.5 105.5 153 99 153 L53 153 C46.5 153 41.6 148.5 41 142 Z"/></clipPath>
+      <clipPath id="v2d-clip"><path d="M48 28 L104 28 C110 28 114 32 114 38 L114 118 C114 124 110 128 104 128 L48 128 C42 128 38 124 38 118 L38 38 C38 32 42 28 48 28 Z"/></clipPath>
+      <linearGradient id="v2d-grad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${topHex}" stop-opacity="0.94"/>
+        <stop offset="100%" stop-color="${botHex}" stop-opacity="0.96"/>
+      </linearGradient>
       <linearGradient id="v2d-sheen" x1="0" y1="0" x2="1" y2="0">
         <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
         <stop offset="40%" stop-color="#ffffff" stop-opacity="0.02"/>
         <stop offset="100%" stop-color="#ffffff" stop-opacity="0.08"/>
       </linearGradient>
     </defs>
-    <ellipse cx="76" cy="157" rx="44" ry="5" fill="${isAlert ? '#ef4444' : '#9c97d1'}" fill-opacity="0.18"/>
-    <path d="M35 22 L117 22 L111 142 C110.4 148.5 105.5 153 99 153 L53 153 C46.5 153 41.6 148.5 41 142 Z" fill="#18181c"/>
+    <ellipse cx="76" cy="176" rx="44" ry="4.5" fill="${val <= 0 ? '#9a9aa3' : (isAlert ? '#ef4444' : '#9c97d1')}" fill-opacity="${val <= 0 ? '0.08' : '0.18'}"/>
+    <path d="M66 20 C66 11 70 7 76 7 C82 7 86 11 86 20 L86 23 L106 23 C114 23 119 28 119 36 L119 120 C119 128 114 133 106 133 L84 133 L82 137 L70 137 L68 133 L46 133 C38 133 33 128 33 120 L33 36 C33 28 38 23 46 23 L66 23 Z" fill="#18181c"/>
+    <path d="M48 28 L104 28 C110 28 114 32 114 38 L114 118 C114 124 110 128 104 128 L48 128 C42 128 38 124 38 118 L38 38 C38 32 42 28 48 28 Z" fill="#141418"/>
     <g clip-path="url(#v2d-clip)">
-      <rect class="v2-liquid-transition" x="30" y="${liquidY}" width="94" height="${liquidH}" fill="${col}" fill-opacity="0.9"/>
-      ${clamped > 0 ? `<g class="v2-wave-transition" transform="translate(0, ${liquidY})">
-        <path d="M30 0 Q53 -5 76 0 T122 0 L122 8 L30 8 Z" fill="${col}" fill-opacity="0.55"/>
-        <ellipse cx="76" cy="1" rx="42" ry="3" fill="#ffffff" fill-opacity="0.28"/>
-      </g>` : ''}
-      ${clamped >= 60 ? '<circle class="cup-bubble" cx="55" cy="126" r="2" fill="#ffffff" fill-opacity="0.55"/>' : ''}
-      ${clamped >= 90 ? '<circle class="cup-bubble-2" cx="95" cy="116" r="1.5" fill="#ffffff" fill-opacity="0.45"/>' : ''}
+      <g id="liquid-slosh-group" transform="rotate(0.00 76 ${liquidY.toFixed(1)})">
+        <rect id="v2d-rect" class="v2-liquid-transition" x="-30" y="${liquidY.toFixed(1)}" width="212" height="${liquidH.toFixed(1)}" fill="url(#v2d-grad)"/>
+        ${fillRatio > 0 ? `<g id="v2d-wave" transform="translate(0, ${liquidY.toFixed(1)})">
+          <path d="M-30 0 Q3 -6 36 0 T102 0 T168 0 T212 0 L212 10 L-30 10 Z" fill="${waveHex}" fill-opacity="0.52"/>
+          <ellipse cx="76" cy="1" rx="70" ry="3.2" fill="#ffffff" fill-opacity="0.28"/>
+        </g>` : ''}
+      </g>
+      ${fillRatio >= 0.25 ? '<circle class="cup-bubble" cx="55" cy="108" r="2.2" fill="#ffffff" fill-opacity="0.55"/>' : ''}
+      ${fillRatio >= 0.40 ? '<circle class="cup-bubble-2" cx="95" cy="98" r="1.6" fill="#ffffff" fill-opacity="0.48"/>' : ''}
+      ${fillRatio >= 0.12 ? '<circle class="cup-bubble" cx="67" cy="118" r="1.4" fill="#ffffff" fill-opacity="0.45"/>' : ''}
     </g>
-    <path d="M35 22 L117 22 L111 142 C110.4 148.5 105.5 153 99 153 L53 153 C46.5 153 41.6 148.5 41 142 Z" fill="url(#v2d-sheen)"/>
-    <path d="M44 32 L48 138" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M48 28 L104 28 C110 28 114 32 114 38 L114 118 C114 124 110 128 104 128 L48 128 C42 128 38 124 38 118 L38 38 C38 32 42 28 48 28 Z" fill="url(#v2d-sheen)"/>
+    <path d="M44 38 L44 114" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2.5" stroke-linecap="round"/>
     ${faceHtml}
-    <path d="M26 21 C31 21 34 23 35 28 L41 142 C41.6 148.5 46.5 153 53 153 L99 153 C105.5 153 110.4 148.5 111 142 L117 22 L35 22" stroke="#e2e8f0" stroke-opacity="0.62" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-    <ellipse cx="76" cy="22" rx="41" ry="4" stroke="#e2e8f0" stroke-opacity="0.35" stroke-width="1.4" fill="none"/>
+    <path d="M66 20 C66 11 70 7 76 7 C82 7 86 11 86 20 L86 23 L106 23 C114 23 119 28 119 36 L119 120 C119 128 114 133 106 133 L84 133 L82 137 L70 137 L68 133 L46 133 C38 133 33 128 33 120 L33 36 C33 28 38 23 46 23 L66 23 Z" stroke="#e2e8f0" stroke-opacity="0.62" stroke-width="2.1" stroke-linejoin="round" fill="none"/>
+    <path d="M48 28 L104 28 C110 28 114 32 114 38 L114 118 C114 124 110 128 104 128 L48 128 C42 128 38 124 38 118 L38 38 C38 32 42 28 48 28 Z" stroke="#e2e8f0" stroke-opacity="0.28" stroke-width="1.2" fill="none"/>
+    <circle cx="76" cy="14.5" r="4" fill="#18181c" stroke="#e2e8f0" stroke-opacity="0.62" stroke-width="1.8"/>
+    <rect x="69" y="135" width="14" height="5" rx="2" fill="#26262a" stroke="#e2e8f0" stroke-opacity="0.58" stroke-width="1.5"/>
+    <rect x="71" y="140" width="10" height="7" rx="1.5" fill="#26262a" stroke="#e2e8f0" stroke-opacity="0.52" stroke-width="1.4"/>
+    <path d="M76 147 L76 160 C76 175 103 175 105 159 L109 140 C112 127 132 127 134 140 L136 157" stroke="#e2e8f0" stroke-opacity="0.52" stroke-width="5.2" stroke-linecap="round" fill="none"/>
+    <path d="M76 147 L76 160 C76 175 103 175 105 159 L109 140 C112 127 132 127 134 140 L136 157" stroke="#18181c" stroke-opacity="0.85" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+    <g transform="rotate(8 107 146)">
+      <rect x="101" y="137" width="12" height="18" rx="3.5" fill="#6d67b8" stroke="#9c97d1" stroke-width="1.4"/>
+      <rect x="105.5" y="141" width="3" height="10" rx="1.5" fill="#18181c" fill-opacity="0.65"/>
+    </g>
+    <rect x="131.5" y="155" width="9" height="8" rx="2" fill="#26262a" stroke="#e2e8f0" stroke-opacity="0.58" stroke-width="1.4"/>
+    <rect x="133.5" y="163" width="5" height="5" rx="1" fill="#26262a" stroke="#e2e8f0" stroke-opacity="0.5" stroke-width="1.2"/>
     ${ticks.map(t => {
-      const act = t.v === clamped;
-      return `<g class="cursor-pointer" data-action="qa-diuresis-ml" data-ml="${t.v}">
-        <rect x="105" y="${t.y - 10}" width="64" height="20" fill="transparent"/>
-        <line x1="${106 + Math.round((t.v / 250) * 6)}" y1="${t.y}" x2="${t.x2}" y2="${t.y}" stroke="${act ? '#9c97d1' : '#9a9aa3'}" stroke-width="${act ? 2 : 1.4}" stroke-linecap="round"/>
-        <text x="128" y="${t.y + 3}" fill="${act ? '#9c97d1' : t.baseFill}" font-size="${t.fs}" font-weight="${act ? 700 : t.baseFw}" font-variant-numeric="tabular-nums">${t.lbl}</text>
+      const act = fillRatio > 0 && Math.abs(fillRatio - t.f) < 0.08;
+      const actCol = isOverflow ? '#ef4444' : '#9c97d1';
+      return `<g class="cup-tick cursor-pointer" data-action="qa-diuresis-tick" data-target-ml="${t.v}">
+        <rect x="114" y="${t.y - 10}" width="76" height="18" fill="transparent"/>
+        <line x1="119" y1="${t.y}" x2="${t.x2}" y2="${t.y}" stroke="${act ? actCol : '#9a9aa3'}" stroke-width="${act ? 2 : t.baseW}" stroke-linecap="round"/>
+        <text x="135" y="${t.y + 3}" fill="${act ? actCol : t.baseFill}" font-size="${t.fs}" font-weight="${act ? 700 : t.baseFw}" font-variant-numeric="tabular-nums">${t.lbl}</text>
       </g>`;
     }).join('')}
   </svg>`;
 }
 
 // 3. Stool Character (0..5+ daily entries, Bristol 1–7 shape morph, 5 colors)
-export function renderStoolCharacterSvg(count = 1, bristolType = 4, colorHex = '#8b5a2b', waveHex = '#a16b38', isAlert = false) {
+export function renderStoolCharacterSvg(count = 0, bristolType = 4, colorHex = '#8b5a2b', waveHex = '#a16b38', isAlert = false) {
   const c = Math.max(0, Math.round(safeNum(count, 0)));
   const clamped = Math.min(5, c);
   const bt = Math.max(1, Math.min(7, Math.round(safeNum(bristolType, 4))));
@@ -259,7 +318,7 @@ export function renderStoolCharacterSvg(count = 1, bristolType = 4, colorHex = '
     { v: 2, y: 91, lbl: '2' }, { v: 1, y: 115, lbl: '1' }, { v: 0, y: 138, lbl: '0' }
   ];
 
-  return `<svg class="w-[144px] h-[132px] sm:w-[160px] sm:h-[144px] shrink-0" viewBox="0 0 176 156" fill="none" role="img" aria-label="Stool count ${c} Bristol ${bt}">
+  return `<svg class="w-full max-w-[260px] h-full max-h-[235px]" viewBox="11 18 144 128" fill="none" role="img" aria-label="Stool count ${c} Bristol ${bt}">
     <defs>
       <clipPath id="v2st-clip"><path d="M68 20 C73 28 84 36 92 44 C99 51 101 59 98 66 C108 71 112 80 109 89 C118 95 122 106 120 118 C118 131 103 138 68 138 C33 138 18 131 16 118 C14 106 18 95 27 89 C24 80 28 71 38 66 C35 59 38 50 48 44 C56 39 63 32 68 20 Z"/></clipPath>
       <linearGradient id="v2st-sheen" x1="0" y1="0" x2="1" y2="0">
@@ -268,13 +327,13 @@ export function renderStoolCharacterSvg(count = 1, bristolType = 4, colorHex = '
         <stop offset="100%" stop-color="#ffffff" stop-opacity="0.09"/>
       </linearGradient>
       <radialGradient id="v2st-glow" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stop-color="${glow}" stop-opacity="0.24"/>
+        <stop offset="0%" stop-color="${glow}" stop-opacity="${c <= 0 ? '0' : '0.24'}"/>
         <stop offset="100%" stop-color="${glow}" stop-opacity="0"/>
       </radialGradient>
     </defs>
     <ellipse cx="68" cy="142" rx="50" ry="10" fill="url(#v2st-glow)"/>
     <ellipse cx="68" cy="140" rx="42" ry="5" fill="#000000" fill-opacity="0.45"/>
-    <g class="poop-float">
+    <g class="${c > 0 ? 'poop-float' : ''}">
       <path d="M68 20 C73 28 84 36 92 44 C99 51 101 59 98 66 C108 71 112 80 109 89 C118 95 122 106 120 118 C118 131 103 138 68 138 C33 138 18 131 16 118 C14 106 18 95 27 89 C24 80 28 71 38 66 C35 59 38 50 48 44 C56 39 63 32 68 20 Z" fill="#18181c"/>
       <g clip-path="url(#v2st-clip)">
         <rect class="v2-liquid-transition" x="10" y="${fillY}" width="120" height="${fillH}" fill="${colorHex}" fill-opacity="0.92"/>
@@ -289,7 +348,7 @@ export function renderStoolCharacterSvg(count = 1, bristolType = 4, colorHex = '
       <path d="M27 116 C27 109 31 105 36 103" stroke="#ffffff" stroke-opacity="0.24" stroke-width="2.4" stroke-linecap="round"/>
       <path d="M36 86 C37 81 40 78 44 76" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2" stroke-linecap="round"/>
       <path d="M48 58 C49 54 52 51 56 49" stroke="#ffffff" stroke-opacity="0.2" stroke-width="1.8" stroke-linecap="round"/>
-      ${bt <= 2 ? `<g>
+      ${c > 0 && bt <= 2 ? `<g>
         <circle cx="42" cy="116" r="6.5" fill="#ffffff" fill-opacity="0.10" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1"/>
         <circle cx="94" cy="118" r="5.5" fill="#ffffff" fill-opacity="0.10" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1"/>
         <circle cx="50" cy="83" r="4.5" fill="#ffffff" fill-opacity="0.10" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1"/>
@@ -300,7 +359,7 @@ export function renderStoolCharacterSvg(count = 1, bristolType = 4, colorHex = '
     </g>
     <line x1="130" y1="22" x2="130" y2="138" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
     ${ticks.map(t => {
-      const act = t.v === clamped;
+      const act = c > 0 && t.v === clamped;
       const stroke = act ? (isAlert ? '#ef4444' : '#fbbf24') : '#9a9aa3';
       const fill = act ? (isAlert ? '#fca5a5' : '#fbbf24') : '#9a9aa3';
       return `<g>
@@ -311,12 +370,13 @@ export function renderStoolCharacterSvg(count = 1, bristolType = 4, colorHex = '
   </svg>`;
 }
 
-// 4. Glass Thermometer (35.5°..40.0°C clickable ticks)
-export function renderTempCharacterSvg(tempC = 36.6) {
+// 4. Glass Thermometer (v2 — slosh, bubbles, swipe-to-change, 35.5°..40.0°C clickable ticks)
+export function renderTempCharacterSvg(tempC = null) {
   const isEmpty = tempC === null || tempC === undefined || tempC === '';
   const t = isEmpty ? 36.6 : safeNum(tempC, 36.6);
   const clamped = Math.min(40.5, Math.max(35.0, t));
   const color = isEmpty ? '#9a9aa3' : t < 36.0 ? '#38bdf8' : t <= 37.1 ? '#b8cc72' : t < 38.0 ? '#fbbf24' : '#ef4444';
+  const waveColor = isEmpty ? '#9a9aa3' : t < 36.0 ? '#bae6fd' : t <= 37.1 ? '#d9f99d' : t < 38.0 ? '#fde68a' : '#fecaca';
   const face = isEmpty ? 'empty' : t < 36.0 ? 'cold' : t <= 37.1 ? 'normal' : t < 38.0 ? 'warm' : 'fever';
   const colY = isEmpty ? 120 : (94 - ((clamped - 35.0) / 5.5) * 74);
   const colH = isEmpty ? 0 : Math.max(20, 120 - colY);
@@ -373,7 +433,7 @@ export function renderTempCharacterSvg(tempC = 36.6) {
   let closest = ticks[0].v, minD = Infinity;
   ticks.forEach(tk => { const d = Math.abs(tk.v - t); if (d < minD) { minD = d; closest = tk.v; } });
 
-  return `<svg class="w-[140px] h-[126px] sm:w-[152px] sm:h-[134px] shrink-0" viewBox="0 0 176 158" fill="none" role="img" aria-label="Thermometer ${isEmpty ? 'empty' : t.toFixed(1) + '°C'}">
+  return `<svg id="qa-v32-svg" data-v32-cat="temp" class="w-full max-w-[270px] h-full max-h-[240px] cursor-ns-resize touch-none" viewBox="0 0 176 158" fill="none" role="img" aria-label="Thermometer ${isEmpty ? 'empty' : t.toFixed(1) + '°C'}">
     <defs>
       <clipPath id="v2t-clip"><path d="M52 28 C52 21.4 57.4 16 64 16 C70.6 16 76 21.4 76 28 L76 92.8 C84.5 97.2 90 105.9 90 116 C90 130.4 78.4 142 64 142 C49.6 142 38 130.4 38 116 C38 105.9 43.5 97.2 52 92.8 Z"/></clipPath>
       <linearGradient id="v2t-sheen" x1="0" y1="0" x2="1" y2="0">
@@ -390,8 +450,17 @@ export function renderTempCharacterSvg(tempC = 36.6) {
     <g class="${shiverCls}">
       <path d="M52 28 C52 21.4 57.4 16 64 16 C70.6 16 76 21.4 76 28 L76 92.8 C84.5 97.2 90 105.9 90 116 C90 130.4 78.4 142 64 142 C49.6 142 38 130.4 38 116 C38 105.9 43.5 97.2 52 92.8 Z" fill="#18181c"/>
       <g clip-path="url(#v2t-clip)">
-        <circle class="v2-color-transition" cx="64" cy="116" r="26" fill="${color}" fill-opacity="${isEmpty ? 0 : 0.90}"/>
-        <rect class="v2-liquid-transition" x="52" y="${colY.toFixed(1)}" width="24" height="${colH.toFixed(1)}" fill="${color}" fill-opacity="${isEmpty ? 0 : 0.90}"/>
+        <g id="mercury-slosh-group" transform="rotate(0.00 64 ${colY.toFixed(1)})">
+          <circle id="v2t-bulb" class="v2-color-transition" cx="64" cy="116" r="28" fill="${color}" fill-opacity="${isEmpty ? 0 : 0.90}"/>
+          <rect id="v2t-rect" class="v2-liquid-transition" x="34" y="${colY.toFixed(1)}" width="60" height="${colH.toFixed(1)}" fill="${color}" fill-opacity="${isEmpty ? 0 : 0.90}"/>
+          ${!isEmpty ? `<g id="v2t-wave" transform="translate(0, ${colY.toFixed(1)})">
+            <path d="M24 0 Q38 -3.4 52 0 T80 0 T108 0 L108 8 L24 8 Z" fill="${waveColor}" fill-opacity="0.58"/>
+            <ellipse cx="64" cy="0.8" rx="14" ry="1.8" fill="#ffffff" fill-opacity="0.32"/>
+          </g>` : ''}
+        </g>
+        ${!isEmpty ? `<circle class="thermo-bubble" cx="56" cy="105" r="1.8" fill="#ffffff" fill-opacity="0.52"/>
+        <circle class="thermo-bubble-2" cx="72" cy="98" r="1.4" fill="#ffffff" fill-opacity="0.45"/>
+        <circle class="thermo-bubble" cx="63" cy="87" r="1.3" fill="#ffffff" fill-opacity="0.48"/>` : ''}
         <rect x="56" y="18" width="3.5" height="80" rx="1.75" fill="#ffffff" fill-opacity="0.16"/>
       </g>
       <g stroke="#e2e8f0" stroke-opacity="0.62" stroke-linecap="round">
@@ -409,7 +478,7 @@ export function renderTempCharacterSvg(tempC = 36.6) {
     <line x1="128" y1="20" x2="128" y2="100" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
     ${ticks.map(tk => {
       const act = !isEmpty && tk.v === closest && minD <= 0.45;
-      return `<g class="cursor-pointer" data-action="qa-temp-set" data-temp="${tk.v}">
+      return `<g class="temp-tick cursor-pointer" data-action="qa-temp-set" data-temp="${tk.v}">
         <rect x="122" y="${tk.y - 9}" width="52" height="18" fill="transparent"/>
         <line x1="124" y1="${tk.y}" x2="${act ? 137 : 135}" y2="${tk.y}" stroke="${act ? color : '#9a9aa3'}" stroke-width="${act ? 1.9 : 1.4}" stroke-linecap="round"/>
         <text x="139" y="${tk.y + 3}" fill="${act ? color : '#9a9aa3'}" font-size="${act ? 9.5 : 9}" font-weight="${act ? 700 : 600}" font-variant-numeric="tabular-nums">${tk.v.toFixed(1)}°</text>
@@ -493,7 +562,7 @@ export function renderBpCharacterSvg(sys = 120, dia = 80) {
     </defs>
     <ellipse cx="74" cy="142" rx="50" ry="8" fill="url(#v2bp-glow)"/>
     <path d="M19 124 C19 139 30 139 36 122" stroke="#9a9aa3" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round" fill="none"/>
-    <g class="bulb-pump">
+    <g class="${isEmpty ? '' : 'bulb-pump'}">
       <rect x="15.5" y="90" width="7" height="6.5" rx="2" fill="#26262a" stroke="#e2e8f0" stroke-opacity="0.55" stroke-width="1.3"/>
       <ellipse cx="19" cy="110" rx="10" ry="14" fill="#18181c" stroke="#e2e8f0" stroke-opacity="0.6" stroke-width="1.8"/>
       <ellipse class="v2-color-transition" cx="19" cy="110" rx="6.2" ry="9.5" fill="${color}" fill-opacity="${isEmpty ? 0 : 0.26}"/>
@@ -611,7 +680,7 @@ export function renderWeightCharacterSvg(weightKg = 70, targetKg = 70, kgUnit = 
     <ellipse cx="74" cy="142" rx="56" ry="8" fill="url(#v2wt-glow)"/>
     <rect x="36" y="126" width="14" height="6" rx="3" fill="#26262a" stroke="#e2e8f0" stroke-opacity="0.45" stroke-width="1.2"/>
     <rect x="98" y="126" width="14" height="6" rx="3" fill="#26262a" stroke="#e2e8f0" stroke-opacity="0.45" stroke-width="1.2"/>
-    <g class="${!isEmpty && face === 'high' ? 'is-heavy' : 'scale-idle'}">
+    <g class="${isEmpty ? '' : (face === 'high' ? 'is-heavy' : 'scale-idle')}">
       <rect x="24" y="20" width="100" height="108" rx="22" fill="#18181c"/>
       <g clip-path="url(#v2wt-clip)">
         <rect class="v2-liquid-transition" x="24" y="${fillY.toFixed(1)}" width="100" height="${fillH.toFixed(1)}" fill="${color}" fill-opacity="${isEmpty ? 0 : 0.42}"/>
@@ -742,27 +811,29 @@ export function renderSpo2CharacterSvg(spo2 = 98) {
   </svg>`;
 }
 
-// 8. Glass Food Plate (0..1150 kcal ticks, macro-clipped bread/salad/egg, red >1000 kcal)
-export function renderFoodCharacterSvg(kcal = 450, protein = 26, carbs = 50, fiber = 8) {
+// 8. Glass Food Plate (dynamic plateLimit scale, macro-clipped bread/salad/egg, red >plateLimit)
+export function renderFoodCharacterSvg(kcal = 450, protein = 26, carbs = 50, fiber = 8, plateLimit = 1000) {
+  const lim = Math.max(100, Math.round(safeNum(plateLimit, 1000)));
+  const scale = lim / 1000;
   const k = Math.max(0, Math.round(safeNum(kcal, 0)));
   const p = Math.max(0, safeNum(protein, 0));
   const c = Math.max(0, safeNum(carbs, 0));
   const fib = Math.max(0, safeNum(fiber, 0));
   const isEmpty = k <= 0;
-  const isOver = k > 1000;
-  const color = isEmpty ? '#9a9aa3' : isOver ? '#ef4444' : k > 700 ? '#fbbf24' : k < 250 ? '#38bdf8' : '#b8cc72';
-  const face = isEmpty ? 'empty' : isOver ? 'high' : k > 700 ? 'elevated' : k < 250 ? 'low' : 'normal';
+  const isOver = k > lim;
+  const color = isEmpty ? '#9a9aa3' : isOver ? '#ef4444' : k > lim * 0.7 ? '#fbbf24' : k < lim * 0.25 ? '#38bdf8' : '#b8cc72';
+  const face = isEmpty ? 'empty' : isOver ? 'high' : k > lim * 0.7 ? 'elevated' : k < lim * 0.25 ? 'low' : 'normal';
 
   const clipRect = (bottomY, maxH, ratio) => {
     const r = Math.min(1, Math.max(0, ratio));
     const h = Math.round(maxH * r);
     return { y: bottomY - h, h };
   };
-  const plateR = isEmpty ? 0 : Math.min(1, k / 1000);
+  const plateR = isEmpty ? 0 : Math.min(1, k / lim);
   const plateC = clipRect(136, 112, plateR);
-  const carbC = clipRect(74, 42, isEmpty ? 0 : c / 80);
-  const fibC = clipRect(117, 86, isEmpty ? 0 : fib / 16);
-  const protC = clipRect(115, 76, isEmpty ? 0 : p / 45);
+  const carbC = clipRect(74, 42, isEmpty ? 0 : c / (80 * scale));
+  const fibC = clipRect(117, 86, isEmpty ? 0 : fib / (16 * scale));
+  const protC = clipRect(115, 76, isEmpty ? 0 : p / (45 * scale));
   const showMeniscus = !isEmpty && plateR > 0.02 && plateR < 0.98;
 
   const faceHtml = face === 'empty'
@@ -798,10 +869,15 @@ export function renderFoodCharacterSvg(kcal = 450, protein = 26, carbs = 50, fib
         <path d="M79 54 C79 54 81 56.8 81 58.5 A2 2 0 1 1 77 58.5 C77 56.8 79 54 79 54 Z" fill="#38bdf8" fill-opacity="0.95"/>
       </g>`;
 
+  const topTickVal = Math.round(lim * 1.15);
   const ticks = [
-    { v: 1150, y: 26 }, { v: 750, y: 52 }, { v: 450, y: 78 }, { v: 200, y: 104 }, { v: 0, y: 130 }
+    { v: topTickVal, y: 26 },
+    { v: Math.round(lim * 0.75), y: 52 },
+    { v: Math.round(lim * 0.45), y: 78 },
+    { v: Math.round(lim * 0.20), y: 104 },
+    { v: 0, y: 130 }
   ];
-  let closest = 450, minD = Infinity;
+  let closest = ticks[2].v, minD = Infinity;
   ticks.forEach(tk => { const df = Math.abs(tk.v - k); if (df < minD) { minD = df; closest = tk.v; } });
 
   return `<svg class="w-[144px] h-[132px] sm:w-[156px] sm:h-[144px] shrink-0" viewBox="0 0 184 160" fill="none" role="img" aria-label="Food plate ${k} kcal">
@@ -817,7 +893,7 @@ export function renderFoodCharacterSvg(kcal = 450, protein = 26, carbs = 50, fib
         <stop offset="100%" stop-color="#ffffff" stop-opacity="0.09"/>
       </linearGradient>
       <radialGradient id="v2f-glow" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stop-color="${isEmpty ? '#9a9aa3' : isOver ? '#ef4444' : '#b8cc72'}" stop-opacity="${isEmpty ? 0.08 : isOver ? 0.42 : 0.28}"/>
+        <stop offset="0%" stop-color="${isEmpty ? '#9a9aa3' : isOver ? '#ef4444' : '#b8cc72'}" stop-opacity="${isEmpty ? 0 : isOver ? 0.42 : 0.28}"/>
         <stop offset="100%" stop-color="${isOver ? '#ef4444' : '#b8cc72'}" stop-opacity="0"/>
       </radialGradient>
     </defs>
@@ -876,20 +952,21 @@ export function renderFoodCharacterSvg(kcal = 450, protein = 26, carbs = 50, fib
     </g>
     <line x1="138" y1="26" x2="138" y2="130" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
     ${ticks.map(tk => {
-      const act = tk.v === closest && minD <= 110;
-      const stroke = act ? color : tk.v === 1150 ? '#ef4444' : '#9a9aa3';
+      const act = !isEmpty && tk.v === closest && minD <= Math.max(25, Math.round(lim * 0.11));
+      const stroke = act ? color : tk.v === topTickVal ? '#ef4444' : '#9a9aa3';
       return `<g class="cursor-pointer" data-action="qa-food-kcal" data-kcal="${tk.v}">
         <rect x="132" y="${tk.y - 9}" width="52" height="18" fill="transparent"/>
         <line x1="134" y1="${tk.y}" x2="${act ? 148 : 146}" y2="${tk.y}" stroke="${stroke}" stroke-width="${act ? 1.9 : 1.4}" stroke-linecap="round"/>
-        <text x="149" y="${tk.y + 3}" fill="${stroke}" font-size="${act ? 9.5 : 9}" font-weight="${act || tk.v === 1150 ? 700 : 600}" font-variant-numeric="tabular-nums">${tk.v}</text>
+        <text x="149" y="${tk.y + 3}" fill="${stroke}" font-size="${act ? 9.5 : 9}" font-weight="${act || tk.v === topTickVal ? 700 : 600}" font-variant-numeric="tabular-nums">${tk.v}</text>
       </g>`;
     }).join('')}
   </svg>`;
 }
 
 // 9. Glass Human Mood Character (1..5 clickable ticks, sliding multi-color gradient of today's entries)
-export function renderMoodCharacterSvg(selectedLevel = 4, todayColors = [], latestLevel = null, showSparkles = true) {
-  const sel = Math.max(1, Math.min(5, Math.round(safeNum(selectedLevel, 4))));
+export function renderMoodCharacterSvg(selectedLevel = null, todayColors = [], latestLevel = null, showSparkles = true) {
+  const hasSel = selectedLevel !== null && selectedLevel !== undefined && selectedLevel !== '';
+  const sel = hasSel ? Math.max(1, Math.min(5, Math.round(safeNum(selectedLevel, 4)))) : null;
   const cols = Array.isArray(todayColors) ? todayColors.filter(Boolean) : [];
   const count = cols.length;
   const isEmpty = count === 0;
@@ -901,8 +978,8 @@ export function renderMoodCharacterSvg(selectedLevel = 4, todayColors = [], late
   const fillTopY = isEmpty ? 130 : Math.round(128 - 106 * (Math.min(count, 3) / 3));
   const fillH = Math.max(0, 130 - fillTopY);
   const latestColor = isEmpty ? '#9a9aa3' : cols[cols.length - 1];
-  const faceLvl = isEmpty ? 0 : Math.max(1, Math.min(5, Math.round(safeNum(latestLevel ?? sel, sel))));
-  const selCol = { 1: '#ef4444', 2: '#38bdf8', 3: '#9c97d1', 4: '#b8cc72', 5: '#fbbf24' }[sel] || '#b8cc72';
+  const faceLvl = isEmpty ? 0 : Math.max(1, Math.min(5, Math.round(safeNum(latestLevel ?? sel ?? 3, 3))));
+  const selCol = sel ? ({ 1: '#ef4444', 2: '#38bdf8', 3: '#9c97d1', 4: '#b8cc72', 5: '#fbbf24' }[sel] || '#b8cc72') : '#9a9aa3';
 
   const faceHtml = faceLvl === 0
     ? `<g>
@@ -951,7 +1028,7 @@ export function renderMoodCharacterSvg(selectedLevel = 4, todayColors = [], late
     { v: 5, y: 35 }, { v: 4, y: 54 }, { v: 3, y: 74 }, { v: 2, y: 93 }, { v: 1, y: 112 }
   ];
 
-  return `<svg class="w-[144px] h-[128px] sm:w-[156px] sm:h-[140px] shrink-0" viewBox="0 0 184 156" fill="none" role="img" aria-label="Mood level ${sel}">
+  return `<svg class="w-[144px] h-[128px] sm:w-[156px] sm:h-[140px] shrink-0" viewBox="0 0 184 156" fill="none" role="img" aria-label="Mood level ${sel ?? 'empty'}">
     <defs>
       <linearGradient id="v2m-grad" gradientUnits="userSpaceOnUse" x1="0" y1="128" x2="0" y2="${Math.min(126, fillTopY)}">
         <stop offset="0%" stop-color="${c1}"/>
@@ -974,7 +1051,7 @@ export function renderMoodCharacterSvg(selectedLevel = 4, todayColors = [], late
     </defs>
     <ellipse cx="68" cy="133" rx="36" ry="7" fill="url(#v2m-glow)"/>
     <ellipse cx="68" cy="130" rx="28" ry="5.5" fill="#09090b" fill-opacity="0.65"/>
-    <g class="mood-float">
+    <g class="${isEmpty ? '' : 'mood-float'}">
       ${!isEmpty && showSparkles ? `<g>
         <path class="mood-sparkle-1" d="M21 28 L22.4 32.2 L26.6 33.6 L22.4 35 L21 39.2 L19.6 35 L15.4 33.6 L19.6 32.2 Z" fill="${latestColor}" fill-opacity="0.85"/>
         <path class="mood-sparkle-2" d="M113 33 L114.2 36.6 L117.8 37.8 L114.2 39 L113 42.6 L111.8 39 L108.2 37.8 L111.8 36.6 Z" fill="${latestColor}" fill-opacity="0.75"/>
@@ -1011,7 +1088,7 @@ export function renderMoodCharacterSvg(selectedLevel = 4, todayColors = [], late
     </g>
     <line x1="128" y1="34" x2="128" y2="114" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
     ${ticks.map(tk => {
-      const act = tk.v === sel;
+      const act = sel !== null && tk.v === sel;
       return `<g class="cursor-pointer" data-action="qa-mood-level" data-level="${tk.v}">
         <rect x="122" y="${tk.y - 8}" width="54" height="17" fill="transparent"/>
         <line x1="124" y1="${tk.y}" x2="${act ? 138 : 136}" y2="${tk.y}" stroke="${act ? selCol : '#9a9aa3'}" stroke-width="${act ? 1.9 : 1.4}" stroke-linecap="round"/>

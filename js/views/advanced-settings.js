@@ -60,6 +60,10 @@ export function renderAdvancedSettingsTab() {
 
   const bodies = {
     water: `
+      <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]/60">
+        <label for="adv-water-daily-goal" class="text-xs font-semibold">${tr('dailyWaterGoal')}</label>
+        <input id="adv-water-daily-goal" type="number" min="50" max="10000" step="50" value="${Number(store.state.profile.waterGoal) || 2100}" class="w-24 h-[38px] px-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-extrabold text-center tabular-nums focus:outline-none" />
+      </div>
       <div class="space-y-2">
         <div class="${subLabelCls}">${uk ? 'Швидкі обʼєми (мл)' : 'Quick volumes (ml)'}</div>
         <div class="flex flex-wrap gap-1.5">
@@ -82,6 +86,10 @@ export function renderAdvancedSettingsTab() {
       </div>`,
 
     diuresis: `
+      <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]/60">
+        <label for="adv-diuresis-daily-goal" class="text-xs font-semibold">${tr('dailyDiuresisGoal')}</label>
+        <input id="adv-diuresis-daily-goal" type="number" min="50" max="6000" step="50" value="${Number(store.state.profile.diuresisGoal) || 1500}" class="w-24 h-[38px] px-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-extrabold text-center tabular-nums focus:outline-none" />
+      </div>
       <div class="space-y-2">
         <div class="${subLabelCls}">${uk ? 'Швидкі обʼєми (мл)' : 'Quick volumes (ml)'}</div>
         <div class="flex flex-wrap gap-1.5">
@@ -104,9 +112,15 @@ export function renderAdvancedSettingsTab() {
           <button type="button" data-action="adv-add-item" data-cat="food" data-field="kcalPresets" class="${addBtnCls}" style="${addBtnStyle}">+ ${tr('addBtn')}</button>
         </div>
       </div>
-      <div class="flex items-center justify-between gap-3 pt-2 border-t border-[var(--border)]/60">
-        <label for="adv-food-plate-limit" class="text-xs font-semibold">${tr('plateLimitLabel')}</label>
-        <input id="adv-food-plate-limit" type="number" min="100" max="5000" step="50" value="${es.food.plateLimit}" class="w-28 h-[38px] px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-extrabold text-center tabular-nums focus:outline-none" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[var(--border)]/60">
+        <div class="flex items-center justify-between gap-2">
+          <label for="adv-food-plate-limit" class="text-xs font-semibold">${tr('charMaxFoodLabel')}</label>
+          <input id="adv-food-plate-limit" type="number" min="100" max="5000" step="50" value="${es.food.plateLimit}" class="w-24 h-[38px] px-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-extrabold text-center tabular-nums focus:outline-none" />
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <label for="adv-food-daily-goal" class="text-xs font-semibold">${tr('dailyKcalGoal')}</label>
+          <input id="adv-food-daily-goal" type="number" min="500" max="10000" step="50" value="${Number(store.state.profile.kcalGoal) || 2000}" class="w-24 h-[38px] px-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-extrabold text-center tabular-nums focus:outline-none" />
+        </div>
       </div>`,
 
     stool: `
@@ -185,6 +199,10 @@ export function renderAdvancedSettingsTab() {
       </div>`,
 
     weight: `
+      <div class="flex items-center justify-between gap-3 pb-2 border-b border-[var(--border)]/60">
+        <label for="adv-weight-goal" class="text-xs font-semibold">${tr('weightGoalKg')}</label>
+        <input id="adv-weight-goal" type="number" min="${WEIGHT_MIN_KG}" max="${WEIGHT_MAX_KG}" step="0.1" value="${Number(store.state.profile.weightGoalKg ?? store.state.profile.weightKg) || 70}" class="w-24 h-[38px] px-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-extrabold text-center tabular-nums focus:outline-none" />
+      </div>
       <div class="space-y-2">
         <div class="${subLabelCls}">${uk ? 'Власні швидкі пресети (кг)' : 'Custom quick presets (kg)'}</div>
         <p class="text-[11px] text-[var(--muted-foreground)]">${uk ? 'Якщо список порожній — кнопки підбираються автоматично від цільової ваги.' : 'When empty, buttons are generated automatically from your goal weight.'}</p>

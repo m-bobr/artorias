@@ -1,5 +1,5 @@
 /* Artorias PWA Service Worker — Offline-First App Shell */
-const CACHE_NAME = 'artorias-pwa-v1.4.6-mood-touch-pad';
+const CACHE_NAME = 'artorias-pwa-v1.5.4-temp-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -24,6 +24,7 @@ const APP_SHELL = [
   './js/components/timeline.js',
   './js/components/forms.js',
   './js/components/v2-characters.js',
+  './js/components/v32-physics.js',
   './js/components/modals.js',
   './js/views/dashboard.js',
   './js/views/day.js',

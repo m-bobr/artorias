@@ -78,23 +78,23 @@ export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const TIME_RE = /^\d{2}:\d{2}$/;
 
 export const DRINK_TYPES = [
-  { id: 'water',  factor: 1.00, cafPer100: 0,  kcalPer100: 0,  uk: 'Вода',         en: 'Water' },
-  { id: 'tea',    factor: 0.95, cafPer100: 15, kcalPer100: 0,  uk: 'Чай',            en: 'Tea' },
-  { id: 'coffee', factor: 0.80, cafPer100: 40, kcalPer100: 2,  uk: 'Кава',           en: 'Coffee' },
-  { id: 'milk',   factor: 1.00, cafPer100: 0,  kcalPer100: 60, uk: 'Молоко',         en: 'Milk' },
-  { id: 'juice',  factor: 0.85, cafPer100: 0,  kcalPer100: 45, uk: 'Сік / Морс',   en: 'Juice' },
-  { id: 'soda',   factor: 0.75, cafPer100: 10, kcalPer100: 42, uk: 'Солодкий напій', en: 'Sweet Drink' }
+  { id: 'water',  factor: 1.00, cafPer100: 0,  kcalPer100: 0,  uk: 'Вода',           en: 'Water',       topHex: '#38bdf8', botHex: '#0284c7', waveHex: '#7dd3fc' },
+  { id: 'tea',    factor: 0.95, cafPer100: 15, kcalPer100: 0,  uk: 'Чай',            en: 'Tea',         topHex: '#c5d882', botHex: '#84a93c', waveHex: '#ecfccb' },
+  { id: 'coffee', factor: 0.80, cafPer100: 40, kcalPer100: 2,  uk: 'Кава',           en: 'Coffee',      topHex: '#a16207', botHex: '#713f12', waveHex: '#d97706' },
+  { id: 'milk',   factor: 1.00, cafPer100: 0,  kcalPer100: 60, uk: 'Молоко',         en: 'Milk',        topHex: '#e2e8f0', botHex: '#94a3b8', waveHex: '#f8fafc' },
+  { id: 'juice',  factor: 0.85, cafPer100: 0,  kcalPer100: 45, uk: 'Сік / Морс',     en: 'Juice',       topHex: '#fbbf24', botHex: '#d97706', waveHex: '#fef08a' },
+  { id: 'soda',   factor: 0.75, cafPer100: 10, kcalPer100: 42, uk: 'Солодкий напій', en: 'Sweet Drink', topHex: '#9c97d1', botHex: '#6d67b8', waveHex: '#e0defa' }
 ];
 
 export const DIURESIS_COLORS = [
-  { id: 'white',        swatch: '#f8fafc', alert: false, uk: 'Білий',           en: 'White' },
-  { id: 'pale',         swatch: '#fef9c3', alert: false, uk: 'Блідий',          en: 'Pale' },
-  { id: 'clear_yellow', swatch: '#fef08a', alert: false, uk: 'Прозоро-Жовтий',  en: 'Clear Yellow' },
-  { id: 'dark_yellow',  swatch: '#eab308', alert: false, uk: 'Темно-Жовтий',    en: 'Dark Yellow' },
-  { id: 'amber',        swatch: '#d97706', alert: true,  uk: 'Бурштиновий',     en: 'Amber' },
-  { id: 'orange',       swatch: '#f97316', alert: true,  uk: 'Оранжевий',       en: 'Orange' },
-  { id: 'light_red',    swatch: '#f87171', alert: true,  uk: 'Світло-Червоний', en: 'Light Red' },
-  { id: 'dark_red',     swatch: '#b91c1c', alert: true,  uk: 'Темно-Червоний',  en: 'Dark Red' }
+  { id: 'white',        swatch: '#f8fafc', botHex: '#cbd5e1', waveHex: '#ffffff', alert: false, uk: 'Білий',           en: 'White' },
+  { id: 'pale',         swatch: '#fef9c3', botHex: '#fde047', waveHex: '#fefce8', alert: false, uk: 'Блідий',          en: 'Pale' },
+  { id: 'clear_yellow', swatch: '#fef08a', botHex: '#ca8a04', waveHex: '#fef9c3', alert: false, uk: 'Прозоро-Жовтий',  en: 'Clear Yellow' },
+  { id: 'dark_yellow',  swatch: '#eab308', botHex: '#a16207', waveHex: '#fde047', alert: false, uk: 'Темно-Жовтий',    en: 'Dark Yellow' },
+  { id: 'amber',        swatch: '#d97706', botHex: '#92400e', waveHex: '#fbbf24', alert: true,  uk: 'Бурштиновий',     en: 'Amber' },
+  { id: 'orange',       swatch: '#f97316', botHex: '#c2410c', waveHex: '#fdba74', alert: true,  uk: 'Оранжевий',       en: 'Orange' },
+  { id: 'light_red',    swatch: '#f87171', botHex: '#b91c1c', waveHex: '#fecaca', alert: true,  uk: 'Світло-Червоний', en: 'Light Red' },
+  { id: 'dark_red',     swatch: '#b91c1c', botHex: '#7f1d1d', waveHex: '#fca5a5', alert: true,  uk: 'Темно-Червоний',  en: 'Dark Red' }
 ];
 export const LEGACY_DIURESIS_MAP = { clear: 'white', yellow: 'dark_yellow', dark: 'amber', cloudy: 'amber' };
 
@@ -143,13 +143,34 @@ export const SPO2_CONTEXTS = [
 ];
 
 export const BRISTOL_TYPES = [
-  { type: 1, color: '#ef4444', alert: true,  uk: 'Окремі тверді грудочки',   en: 'Separate hard lumps',         zoneUk: 'Сильний закреп',  zoneEn: 'Severe constipation', icon: '● ● ●' },
-  { type: 2, color: '#f59e0b', alert: true,  uk: 'Грудкувата, тверда',       en: 'Lumpy & sausage-like',        zoneUk: 'Закреп',          zoneEn: 'Constipation',        icon: '●●●' },
-  { type: 3, color: '#22c55e', alert: false, uk: 'Із тріщинами на поверхні', en: 'Sausage with cracks',         zoneUk: 'Норма',           zoneEn: 'Normal',              icon: '▬ ▬' },
-  { type: 4, color: '#10b981', alert: false, uk: 'Гладка і мʼяка (ідеал)',   en: 'Smooth & soft (ideal)',       zoneUk: 'Ідеальна норма',  zoneEn: 'Ideal normal',        icon: '━━━' },
-  { type: 5, color: '#eab308', alert: false, uk: 'Мʼякі шматочки з краями',  en: 'Soft blobs with clear edges', zoneUk: 'Мало клітковини', zoneEn: 'Low fiber',           icon: '◉ ◉' },
-  { type: 6, color: '#f97316', alert: true,  uk: 'Кашоподібна, пухка',       en: 'Mushy / fluffy pieces',       zoneUk: 'Легка діарея',    zoneEn: 'Mild diarrhea',       icon: '≋ ≋' },
-  { type: 7, color: '#dc2626', alert: true,  uk: 'Рідка, водяниста',         en: 'Watery / entirely liquid',    zoneUk: 'Діарея',          zoneEn: 'Diarrhea',            icon: '〰〰' }
+  { type: 1, color: '#f97316', alert: true,  uk: 'Окремі тверді грудочки',   en: 'Separate hard lumps',         zoneUk: 'Сильний закреп',  zoneEn: 'Severe constipation', icon: '● ● ●',
+    hintUk: 'Окремі тверді грудочки', hintEn: 'Separate hard lumps', moodUk: 'Закреп — пийте воду', moodEn: 'Constipated — hydrate',
+    pillBg: 'rgba(249,115,22,0.16)', pillBorder: 'rgba(249,115,22,0.42)', pillColor: '#f97316',
+    btnBg: 'rgba(249,115,22,0.22)', btnBorder: '#f97316', btnColor: '#ffedd5', idleBorder: 'rgba(249,115,22,0.45)', idleColor: '#fb923c' },
+  { type: 2, color: '#f59e0b', alert: true,  uk: 'Грудкувата, тверда',       en: 'Lumpy & sausage-like',        zoneUk: 'Закреп',          zoneEn: 'Constipation',        icon: '●●●',
+    hintUk: 'Твердий, горбистий', hintEn: 'Hard & lumpy', moodUk: 'Сухуватий', moodEn: 'Dry / firm',
+    pillBg: 'rgba(245,158,11,0.16)', pillBorder: 'rgba(245,158,11,0.42)', pillColor: '#f59e0b',
+    btnBg: 'rgba(245,158,11,0.22)', btnBorder: '#f59e0b', btnColor: '#fef3c7', idleBorder: 'rgba(245,158,11,0.45)', idleColor: '#fbbf24' },
+  { type: 3, color: '#a3e635', alert: false, uk: 'Із тріщинами на поверхні', en: 'Sausage with cracks',         zoneUk: 'Норма',           zoneEn: 'Normal',              icon: '▬ ▬',
+    hintUk: 'Оформлений з тріщинами', hintEn: 'Sausage with cracks', moodUk: 'Добра норма', moodEn: 'Good normal',
+    pillBg: 'rgba(163,230,53,0.15)', pillBorder: 'rgba(163,230,53,0.38)', pillColor: '#84cc16',
+    btnBg: 'rgba(163,230,53,0.22)', btnBorder: '#a3e635', btnColor: '#f7fee7', idleBorder: 'rgba(163,230,53,0.45)', idleColor: '#84cc16' },
+  { type: 4, color: '#22c55e', alert: false, uk: 'Гладка і мʼяка (ідеал)',   en: 'Smooth & soft (ideal)',       zoneUk: 'Ідеальна норма',  zoneEn: 'Ideal normal',        icon: '━━━',
+    hintUk: 'Мʼякий, гладкий', hintEn: 'Smooth & soft', moodUk: 'Ідеальна норма', moodEn: 'Ideal normal',
+    pillBg: 'rgba(34,197,94,0.16)', pillBorder: 'rgba(34,197,94,0.40)', pillColor: '#22c55e',
+    btnBg: 'rgba(34,197,94,0.22)', btnBorder: '#22c55e', btnColor: '#dcfce7', idleBorder: 'rgba(34,197,94,0.45)', idleColor: '#4ade80' },
+  { type: 5, color: '#eab308', alert: false, uk: 'Мʼякі шматочки з краями',  en: 'Soft blobs with clear edges', zoneUk: 'Мало клітковини', zoneEn: 'Low fiber',           icon: '◉ ◉',
+    hintUk: 'Мʼякі шматочки', hintEn: 'Soft blobs', moodUk: 'Норма (мʼякий)', moodEn: 'Normal (soft)',
+    pillBg: 'rgba(234,179,8,0.16)', pillBorder: 'rgba(234,179,8,0.40)', pillColor: '#eab308',
+    btnBg: 'rgba(234,179,8,0.22)', btnBorder: '#eab308', btnColor: '#fef9c3', idleBorder: 'rgba(234,179,8,0.45)', idleColor: '#ca8a04' },
+  { type: 6, color: '#fb923c', alert: true,  uk: 'Кашоподібна, пухка',       en: 'Mushy / fluffy pieces',       zoneUk: 'Легка діарея',    zoneEn: 'Mild diarrhea',       icon: '≋ ≋',
+    hintUk: 'Пухкі шматочки', hintEn: 'Mushy / fluffy pieces', moodUk: 'Розмʼякшений', moodEn: 'Loose / mushy',
+    pillBg: 'rgba(251,146,60,0.16)', pillBorder: 'rgba(251,146,60,0.42)', pillColor: '#fb923c',
+    btnBg: 'rgba(251,146,60,0.22)', btnBorder: '#fb923c', btnColor: '#ffedd5', idleBorder: 'rgba(251,146,60,0.45)', idleColor: '#ea580c' },
+  { type: 7, color: '#ef4444', alert: true,  uk: 'Рідка, водяниста',         en: 'Watery / entirely liquid',    zoneUk: 'Діарея',          zoneEn: 'Diarrhea',            icon: '〰〰',
+    hintUk: 'Водянистий, без форми', hintEn: 'Watery, no solid pieces', moodUk: 'Потрібна гідратація', moodEn: 'Needs hydration',
+    pillBg: 'rgba(239,68,68,0.16)', pillBorder: 'rgba(239,68,68,0.42)', pillColor: '#ef4444',
+    btnBg: 'rgba(239,68,68,0.22)', btnBorder: '#ef4444', btnColor: '#fee2e2', idleBorder: 'rgba(239,68,68,0.45)', idleColor: '#ef4444' }
 ];
 
 export const STOOL_AMOUNTS = [
@@ -218,10 +239,12 @@ const DEFAULT_MOOD_TRIGGER_IDS = ['sleep', 'work', 'walk', 'sport', 'social', 's
 export function createDefaultEntrySettings() {
   return {
     water: {
+      goalMl: 250,
       presets: [50, 150, 250],
       drinks: DRINK_TYPES.map(d => ({ ...d }))
     },
     diuresis: {
+      goalMl: 250,
       presets: [50, 150, 250]
     },
     food: {

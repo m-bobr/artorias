@@ -67,7 +67,7 @@ export function classifySpo2(val) {
 
 export function classifyBristol(type) {
   const b = BRISTOL_TYPES.find(x => x.type === Number(type)) || BRISTOL_TYPES[3];
-  return { type: b.type, color: b.color, alert: b.alert, uk: b.uk, en: b.en, zoneUk: b.zoneUk, zoneEn: b.zoneEn, icon: b.icon };
+  return { ...b };
 }
 
 

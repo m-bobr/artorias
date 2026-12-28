@@ -22,7 +22,8 @@ import { getVisibleEntries, getDayStats, getPrevWeightEntry } from '../core/anal
 import { getAllLocalFoods, searchLocalFoods, searchOpenFoodFacts, lookupBarcodeOFF } from '../core/food-api.js';
 import { renderHeader, renderSickModeBanner, isSubPageTab } from '../components/header.js';
 import { renderDayCard } from '../components/timeline.js';
-import { renderQuickAddModal, renderWidgetScreen, renderWidgetScreenInner, renderAddScreen, renderAddScreenInner } from '../components/forms.js';
+import { renderQuickAddModal, renderWidgetScreen, renderWidgetScreenInner, renderAddScreen, renderAddScreenInner, renderQaHeroStage } from '../components/forms.js';
+import { initV32HeroPhysics, stopV32HeroPhysics } from '../components/v32-physics.js';
 import { renderVersionsModal, renderRecipeModal, renderReportModal, showToast } from '../components/modals.js';
 import { renderDashboardTab, initDashInteractions } from '../views/dashboard.js';
 import { renderDayTab } from '../views/day.js';
@@ -145,6 +146,7 @@ function renderModal() {
         dot.style.left = `${dotX.toFixed(1)}%`;
         dot.style.top = `${dotY.toFixed(1)}%`;
         dot.style.background = col;
+        dot.style.opacity = '1';
       }
       if (badge) {
         badge.textContent = moodFromCoords(ui.moodEnergy, ui.moodPleasant, store.state.lang);
@@ -170,6 +172,61 @@ function renderModal() {
     grid.addEventListener('pointerup', finishDrag);
     grid.addEventListener('pointercancel', finishDrag);
   }
+
+  bindActiveHeroPhysics();
+}
+
+function getSavedMlForCat(cat) {
+  const byCat = getDayStats(ui.selectedDate).byCat || {};
+  return (byCat[cat] || [])
+    .filter(e => e.id !== ui.editingId)
+    .reduce((s, e) => s + (Number(e.ml) || 0), 0);
+}
+
+function bindActiveHeroPhysics() {
+  const svg = document.getElementById('qa-v32-svg');
+  if (!svg) { stopV32HeroPhysics(); return; }
+  const cat = svg.dataset.v32Cat;
+  if (cat === 'water') {
+    const dailyGoal = Math.max(50, Math.round(Number(store.state.profile.waterGoal) || 2100));
+    initV32HeroPhysics({
+      cat: 'water',
+      dailyGoal,
+      savedMl: getSavedMlForCat('water'),
+      getDraftMl: () => ui.waterMl,
+      setDraftMl: (v) => { ui.waterMl = Math.max(0, Math.min(Math.max(dailyGoal * 2, 4000), v)); },
+      onCommit: () => renderModal()
+    });
+  } else if (cat === 'diuresis') {
+    const dailyGoal = Math.max(50, Math.round(Number(store.state.profile.diuresisGoal) || 1500));
+    initV32HeroPhysics({
+      cat: 'diuresis',
+      dailyGoal,
+      savedMl: getSavedMlForCat('diuresis'),
+      getDraftMl: () => ui.diuresisMl,
+      setDraftMl: (v) => { ui.diuresisMl = Math.max(0, Math.min(Math.max(dailyGoal * 2, 4000), v)); },
+      onCommit: () => renderModal()
+    });
+  } else if (cat === 'temp') {
+    const getLastTemp = () => {
+      const list = (getDayStats(ui.selectedDate).byCat?.temp || []).filter(e => e.id !== ui.editingId);
+      return list.length ? Number(list[list.length - 1].tempC) : null;
+    };
+    initV32HeroPhysics({
+      cat: 'temp',
+      isEmptyTemp: () => (ui.tempC === null || ui.tempC === undefined || ui.tempC === '') && getLastTemp() === null,
+      getTempC: () => (ui.tempC !== null && ui.tempC !== undefined && ui.tempC !== '') ? Number(ui.tempC) : (getLastTemp() ?? 36.6),
+      setTempC: (v) => { ui.tempC = v; },
+      onCommit: () => renderModal()
+    });
+  } else {
+    stopV32HeroPhysics();
+  }
+}
+
+function syncQaHero(cat) {
+  const el = document.getElementById('qa-hero-stage');
+  if (el) el.innerHTML = renderQaHeroStage(cat);
 }
 
 const DEFAULT_FOOD_PER100 = { kcal: 180, p: 10.4, f: 5.6, c: 20, fiber: 3.2 };
@@ -235,13 +292,13 @@ function initQaFormState(defaultCat = null, editEntry = null) {
     ui.qaNote = editEntry.foodName || editEntry.note || '';
   } else {
     ui.selectedFood = null;
-    ui.foodGrams = 250;
+    ui.foodGrams = 0;
     ui.foodPer100 = { ...DEFAULT_FOOD_PER100 };
-    ui.foodKcal = 450;
-    ui.foodProtein = 26;
-    ui.foodCarbs = 50;
-    ui.foodFiber = 8;
-    ui.foodFat = 14;
+    ui.foodKcal = 0;
+    ui.foodProtein = 0;
+    ui.foodCarbs = 0;
+    ui.foodFiber = 0;
+    ui.foodFat = 0;
     const hr = new Date().getHours();
     ui.foodMealSlot = hr < 11 ? 'breakfast' : hr < 16 ? 'lunch' : hr < 21 ? 'dinner' : 'snack';
   }
@@ -251,7 +308,7 @@ function initQaFormState(defaultCat = null, editEntry = null) {
     ui.waterMl = editEntry.ml || 150;
     ui.waterDrink = editEntry.drinkType || 'water';
   } else {
-    ui.waterMl = 150; ui.waterDrink = 'water'; ui.waterLogKcal = false;
+    ui.waterMl = 0; ui.waterDrink = 'water'; ui.waterLogKcal = false;
   }
 
   if (editEntry && editEntry.category === 'diuresis') {
@@ -259,7 +316,7 @@ function initQaFormState(defaultCat = null, editEntry = null) {
     ui.diuresisColor = normalizeDiuresisColor(editEntry.diuresisColor);
     ui.diuresisTags = [...(editEntry.diuresisTags || [])];
   } else {
-    ui.diuresisMl = 150; ui.diuresisColor = 'clear_yellow'; ui.diuresisTags = [];
+    ui.diuresisMl = 0; ui.diuresisColor = 'clear_yellow'; ui.diuresisTags = [];
   }
 
   if (editEntry && editEntry.category === 'temp') {
@@ -270,7 +327,7 @@ function initQaFormState(defaultCat = null, editEntry = null) {
     ui.tempMedName = editEntry.medName || 'Ібупрофен';
     ui.tempMedDose = editEntry.medDose || '400 мг';
   } else {
-    ui.tempC = 36.6; ui.tempMethod = 'axillary'; ui.tempSymptoms = []; ui.tempMedTaken = false;
+    ui.tempC = null; ui.tempMethod = 'axillary'; ui.tempSymptoms = []; ui.tempMedTaken = false;
   }
 
   if (editEntry && editEntry.category === 'bp') {
@@ -278,7 +335,7 @@ function initQaFormState(defaultCat = null, editEntry = null) {
     ui.bpContext = [...(editEntry.bpContext || ['left', 'rest'])];
     ui.bpMedTaken = Boolean(editEntry.bpMedTaken);
   } else {
-    ui.bpSys = 120; ui.bpDia = 80; ui.bpPulse = 72; ui.bpContext = ['left', 'rest']; ui.bpMedTaken = false;
+    ui.bpSys = null; ui.bpDia = null; ui.bpPulse = null; ui.bpContext = ['left', 'rest']; ui.bpMedTaken = false;
   }
 
   if (editEntry && editEntry.category === 'spo2') {
@@ -286,7 +343,7 @@ function initQaFormState(defaultCat = null, editEntry = null) {
     ui.spo2Pulse = editEntry.pulse || 72;
     ui.spo2Context = [...(editEntry.spo2Context || ['rest'])];
   } else {
-    ui.spo2Val = 98; ui.spo2Pulse = 72; ui.spo2Context = ['rest'];
+    ui.spo2Val = null; ui.spo2Pulse = null; ui.spo2Context = ['rest'];
   }
 
   if (editEntry && editEntry.category === 'stool') {
@@ -296,7 +353,7 @@ function initQaFormState(defaultCat = null, editEntry = null) {
     ui.stoolTags = [...(editEntry.stoolTags || [])];
     ui.stoolDiscomfort = ui.stoolTags.includes('pain');
   } else {
-    ui.stoolBristol = 4; ui.stoolAmount = 'medium'; ui.stoolColor = 'brown'; ui.stoolTags = []; ui.stoolDiscomfort = false;
+    ui.stoolBristol = null; ui.stoolAmount = null; ui.stoolColor = 'brown'; ui.stoolTags = []; ui.stoolDiscomfort = false;
   }
   ui.stoolCountDelta = 0;
 
@@ -304,8 +361,7 @@ function initQaFormState(defaultCat = null, editEntry = null) {
     ui.weightKg = editEntry.weightKg || store.state.profile.weightKg || 70;
     ui.weightContext = [...(editEntry.weightContext || ['fasting'])];
   } else {
-    const latestW = getPrevWeightEntry(ui.selectedDate, '23:59');
-    ui.weightKg = latestW ? Number(latestW.weightKg) : (Number(store.state.profile.weightKg) || 70);
+    ui.weightKg = null;
     ui.weightContext = ['fasting'];
   }
 
@@ -316,10 +372,10 @@ function initQaFormState(defaultCat = null, editEntry = null) {
     ui.moodEnergyLevel = ui.moodEnergy < 4 ? 'low' : ui.moodEnergy >= 7 ? 'high' : 'medium';
     ui.moodTriggers = [...(editEntry.moodTriggers || [])];
   } else {
-    ui.moodLevel = 4;
-    ui.moodEnergyLevel = 'medium';
-    ui.moodEnergy = MOOD_ENERGY_MAP.medium;
-    ui.moodPleasant = MOOD_V2_THEMES[4].pleasant;
+    ui.moodLevel = null;
+    ui.moodEnergyLevel = null;
+    ui.moodEnergy = null;
+    ui.moodPleasant = null;
     ui.moodTriggers = [];
   }
 }
@@ -350,7 +406,7 @@ function openWidgetScreen(cat, editEntry = null) {
 function saveQuickAdd() {
   const rank = versionRank(store.state.activeVersion);
   const timeVal = document.getElementById('qa-time')?.value || ui.qaTime || nowTimeStr();
-  const noteVal = document.getElementById('qa-note')?.value || '';
+  const noteVal = document.getElementById('qa-note')?.value ?? ui.qaNote ?? '';
   const base = {
     id: ui.editingId || uid(),
     date: ui.selectedDate,
@@ -363,6 +419,10 @@ function saveQuickAdd() {
 
   if (ui.qaCat === 'food') {
     const kcalVal = Math.max(0, Math.round(Number(ui.foodKcal) || 0));
+    if (kcalVal <= 0 && !noteVal.trim() && !ui.selectedFood && (Number(ui.foodGrams) || 0) <= 0) {
+      showToast(store.state.lang === 'uk' ? 'Вкажіть вагу, калорії або страву' : 'Enter weight, calories, or dish');
+      return;
+    }
     const slotObj = MEAL_SLOTS.find(s => s.id === ui.foodMealSlot);
     const defaultDish = slotObj ? (store.state.lang === 'uk' ? slotObj.uk : slotObj.en) : tr('cat_food');
     const dishName = noteVal.trim()
@@ -412,7 +472,12 @@ function saveQuickAdd() {
       diuresisTags: [...ui.diuresisTags]
     });
   } else if (ui.qaCat === 'temp') {
-    const tRaw = Number(document.getElementById('qa-temp-input')?.value ?? ui.tempC);
+    const rawStr = document.getElementById('qa-temp-input')?.value;
+    const tRaw = (rawStr !== undefined && rawStr !== '') ? Number(rawStr) : ui.tempC;
+    if (tRaw === null || tRaw === undefined || Number.isNaN(Number(tRaw))) {
+      showToast(store.state.lang === 'uk' ? 'Введіть або оберіть температуру' : 'Enter or select temperature');
+      return;
+    }
     const medName = document.getElementById('qa-med-name')?.value?.trim() || ui.tempMedName;
     const medDose = document.getElementById('qa-med-dose')?.value?.trim() || ui.tempMedDose;
     Object.assign(base, {
@@ -424,19 +489,37 @@ function saveQuickAdd() {
       medDose: ui.tempMedTaken ? medDose : ''
     });
   } else if (ui.qaCat === 'bp') {
-    const sys = Math.max(50, Number(document.getElementById('qa-bp-sys')?.value) || ui.bpSys || 120);
-    const dia = Math.max(30, Number(document.getElementById('qa-bp-dia')?.value) || ui.bpDia || 80);
-    const pulse = Math.max(30, Number(document.getElementById('qa-bp-pulse')?.value) || ui.bpPulse || 72);
+    const sysRaw = document.getElementById('qa-bp-sys')?.value;
+    const diaRaw = document.getElementById('qa-bp-dia')?.value;
+    const sys = Math.max(0, Number((sysRaw !== undefined && sysRaw !== '') ? sysRaw : ui.bpSys) || 0);
+    const dia = Math.max(0, Number((diaRaw !== undefined && diaRaw !== '') ? diaRaw : ui.bpDia) || 0);
+    if (sys < 50 || dia < 30) {
+      showToast(store.state.lang === 'uk' ? 'Введіть або оберіть тиск (SYS/DIA)' : 'Enter or select BP (SYS/DIA)');
+      return;
+    }
+    const pulseRaw = document.getElementById('qa-bp-pulse')?.value;
+    const pulse = Math.max(30, Number((pulseRaw !== undefined && pulseRaw !== '') ? pulseRaw : ui.bpPulse) || 72);
     Object.assign(base, {
       sys, dia, pulse, bpContext: [...ui.bpContext], bpMedTaken: Boolean(ui.bpMedTaken)
     });
   } else if (ui.qaCat === 'spo2') {
-    const spo2 = Math.round(clampNum(document.getElementById('qa-spo2-val')?.value ?? ui.spo2Val, 50, 100, 98));
-    const pulse = Math.round(clampNum(document.getElementById('qa-spo2-pulse')?.value ?? ui.spo2Pulse, 25, 240, 72));
+    const rawStr = document.getElementById('qa-spo2-val')?.value;
+    const spRaw = (rawStr !== undefined && rawStr !== '') ? Number(rawStr) : ui.spo2Val;
+    if (spRaw === null || spRaw === undefined || Number.isNaN(Number(spRaw))) {
+      showToast(store.state.lang === 'uk' ? 'Введіть або оберіть сатурацію (%)' : 'Enter or select SpO₂ (%)');
+      return;
+    }
+    const spo2 = Math.round(clampNum(spRaw, 50, 100, 98));
+    const pulseRaw = document.getElementById('qa-spo2-pulse')?.value;
+    const pulse = Math.round(clampNum((pulseRaw !== undefined && pulseRaw !== '') ? pulseRaw : (ui.spo2Pulse ?? 72), 25, 240, 72));
     Object.assign(base, {
       spo2, pulse, spo2Context: [...ui.spo2Context]
     });
   } else if (ui.qaCat === 'stool') {
+    if (ui.stoolBristol === null || ui.stoolBristol === undefined) {
+      showToast(store.state.lang === 'uk' ? 'Оберіть тип за Бристольською шкалою (1–7)' : 'Select Bristol scale type (1–7)');
+      return;
+    }
     Object.assign(base, {
       bristol: Math.round(clampNum(ui.stoolBristol, 1, 7, 4)),
       stoolAmount: ['small', 'medium', 'large'].includes(ui.stoolAmount) ? ui.stoolAmount : 'medium',
@@ -444,7 +527,13 @@ function saveQuickAdd() {
       stoolTags: [...ui.stoolTags]
     });
   } else if (ui.qaCat === 'weight') {
-    const weightKg = Math.round(clampNum(document.getElementById('qa-weight-kg')?.value ?? ui.weightKg, WEIGHT_MIN_KG, WEIGHT_MAX_KG, 70) * 10) / 10;
+    const rawStr = document.getElementById('qa-weight-kg')?.value;
+    const wRaw = (rawStr !== undefined && rawStr !== '') ? Number(rawStr) : ui.weightKg;
+    if (wRaw === null || wRaw === undefined || Number.isNaN(Number(wRaw))) {
+      showToast(store.state.lang === 'uk' ? 'Введіть або оберіть вагу (кг)' : 'Enter or select weight (kg)');
+      return;
+    }
+    const weightKg = Math.round(clampNum(wRaw, WEIGHT_MIN_KG, WEIGHT_MAX_KG, 70) * 10) / 10;
     Object.assign(base, {
       weightKg,
       weightContext: [...ui.weightContext]
@@ -453,6 +542,10 @@ function saveQuickAdd() {
       store.state.profile.weightKg = weightKg;
     }
   } else if (ui.qaCat === 'mood') {
+    if (ui.moodLevel === null && ui.moodPleasant === null) {
+      showToast(store.state.lang === 'uk' ? 'Оберіть настрій або торкніться поля' : 'Select mood or tap the pad');
+      return;
+    }
     const energy = Math.round(clampNum(ui.moodEnergy, 1, 10, 5.5) * 10) / 10;
     const pleasant = Math.round(clampNum(ui.moodPleasant, 1, 10, 7.8) * 10) / 10;
     Object.assign(base, {
@@ -893,12 +986,46 @@ document.addEventListener('click', (ev) => {
       showToast(tr('toastSaved'));
     }
   }
-  else if (act === 'qa-water-ml') { ui.waterMl = Math.max(0, Math.min(3000, Number(btn.dataset.ml) || 0)); renderModal(); }
-  else if (act === 'qa-water-add') { ui.waterMl = Math.max(0, Math.min(3000, (Number(ui.waterMl) || 0) + (Number(btn.dataset.delta) || 0))); renderModal(); }
+  else if (act === 'qa-water-ml') {
+    const goal = Math.max(50, Number(store.state.profile.waterGoal) || 2100);
+    const cap = Math.max(goal * 2, 4000);
+    ui.waterMl = Math.max(0, Math.min(cap, Number(btn.dataset.ml) || 0));
+    renderModal();
+  }
+  else if (act === 'qa-water-tick') {
+    const goal = Math.max(50, Number(store.state.profile.waterGoal) || 2100);
+    const cap = Math.max(goal * 2, 4000);
+    const target = Math.max(0, Math.round(Number(btn.dataset.targetMl) || 0));
+    ui.waterMl = Math.max(0, Math.min(cap, target - getSavedMlForCat('water')));
+    renderModal();
+  }
+  else if (act === 'qa-water-add') {
+    const goal = Math.max(50, Number(store.state.profile.waterGoal) || 2100);
+    const cap = Math.max(goal * 2, 4000);
+    ui.waterMl = Math.max(0, Math.min(cap, (Number(ui.waterMl) || 0) + (Number(btn.dataset.delta) || 0)));
+    renderModal();
+  }
   else if (act === 'qa-water-reset') { ui.waterMl = 0; renderModal(); }
   else if (act === 'qa-drink-type') { ui.waterDrink = btn.dataset.drink; renderModal(); }
-  else if (act === 'qa-diuresis-ml') { ui.diuresisMl = Math.max(0, Math.min(2000, Number(btn.dataset.ml) || 0)); renderModal(); }
-  else if (act === 'qa-diuresis-add') { ui.diuresisMl = Math.max(0, Math.min(2000, (Number(ui.diuresisMl) || 0) + (Number(btn.dataset.delta) || 0))); renderModal(); }
+  else if (act === 'qa-diuresis-ml') {
+    const goal = Math.max(50, Number(store.state.profile.diuresisGoal) || 1500);
+    const cap = Math.max(goal * 2, 4000);
+    ui.diuresisMl = Math.max(0, Math.min(cap, Number(btn.dataset.ml) || 0));
+    renderModal();
+  }
+  else if (act === 'qa-diuresis-tick') {
+    const goal = Math.max(50, Number(store.state.profile.diuresisGoal) || 1500);
+    const cap = Math.max(goal * 2, 4000);
+    const target = Math.max(0, Math.round(Number(btn.dataset.targetMl) || 0));
+    ui.diuresisMl = Math.max(0, Math.min(cap, target - getSavedMlForCat('diuresis')));
+    renderModal();
+  }
+  else if (act === 'qa-diuresis-add') {
+    const goal = Math.max(50, Number(store.state.profile.diuresisGoal) || 1500);
+    const cap = Math.max(goal * 2, 4000);
+    ui.diuresisMl = Math.max(0, Math.min(cap, (Number(ui.diuresisMl) || 0) + (Number(btn.dataset.delta) || 0)));
+    renderModal();
+  }
   else if (act === 'qa-diuresis-reset') { ui.diuresisMl = 0; renderModal(); }
   else if (act === 'qa-diuresis-color') { ui.diuresisColor = normalizeDiuresisColor(btn.dataset.color); renderModal(); }
   else if (act === 'qa-diuresis-tag') {
@@ -911,7 +1038,8 @@ document.addEventListener('click', (ev) => {
     renderModal();
   }
   else if (act === 'qa-temp-step') {
-    ui.tempC = Math.max(34.0, Math.min(43.0, Math.round((Number(ui.tempC) + Number(btn.dataset.delta)) * 10) / 10));
+    const baseT = ui.tempC === null ? 36.6 : Number(ui.tempC);
+    ui.tempC = Math.max(34.0, Math.min(43.0, Math.round((baseT + Number(btn.dataset.delta)) * 10) / 10));
     renderModal();
   }
   else if (act === 'qa-temp-method') { ui.tempMethod = btn.dataset.method; renderModal(); }
@@ -921,6 +1049,7 @@ document.addEventListener('click', (ev) => {
     renderModal();
   }
   else if (act === 'qa-temp-drug-preset') { ui.tempMedName = btn.dataset.name; ui.tempMedDose = btn.dataset.dose; renderModal(); }
+  else if (act === 'qa-temp-toggle-med') { ui.tempMedTaken = !ui.tempMedTaken; renderModal(); }
   else if (act === 'qa-bp-preset') {
     ui.bpSys = Math.round(clampNum(btn.dataset.sys, 50, 260, 120));
     ui.bpDia = Math.round(clampNum(btn.dataset.dia, 30, 180, 80));
@@ -930,9 +1059,12 @@ document.addEventListener('click', (ev) => {
   else if (act === 'qa-bp-step') {
     const f = btn.dataset.field;
     const d = Number(btn.dataset.delta) || 0;
-    if (f === 'sys') ui.bpSys = Math.max(50, Math.min(260, (Number(ui.bpSys) || 120) + d));
-    else if (f === 'dia') ui.bpDia = Math.max(30, Math.min(180, (Number(ui.bpDia) || 80) + d));
-    else if (f === 'pulse') ui.bpPulse = Math.max(30, Math.min(220, (Number(ui.bpPulse) || 72) + d));
+    if (ui.bpSys === null) ui.bpSys = 120;
+    if (ui.bpDia === null) ui.bpDia = 80;
+    if (ui.bpPulse === null) ui.bpPulse = 72;
+    if (f === 'sys') ui.bpSys = Math.max(50, Math.min(260, Number(ui.bpSys) + d));
+    else if (f === 'dia') ui.bpDia = Math.max(30, Math.min(180, Number(ui.bpDia) + d));
+    else if (f === 'pulse') ui.bpPulse = Math.max(30, Math.min(220, Number(ui.bpPulse) + d));
     renderModal();
   }
   else if (act === 'qa-bp-arm') {
@@ -947,11 +1079,15 @@ document.addEventListener('click', (ev) => {
     renderModal();
   }
   else if (act === 'qa-spo2-step') {
-    ui.spo2Val = Math.max(50, Math.min(100, Math.round(Number(ui.spo2Val || 98) + Number(btn.dataset.delta))));
+    const baseS = ui.spo2Val === null ? 98 : Number(ui.spo2Val);
+    ui.spo2Val = Math.max(50, Math.min(100, Math.round(baseS + Number(btn.dataset.delta))));
+    if (ui.spo2Pulse === null) ui.spo2Pulse = 72;
     renderModal();
   }
   else if (act === 'qa-spo2-pulse-step') {
-    ui.spo2Pulse = Math.max(30, Math.min(220, Math.round(Number(ui.spo2Pulse || 72) + Number(btn.dataset.delta))));
+    const baseP = ui.spo2Pulse === null ? 72 : Number(ui.spo2Pulse);
+    ui.spo2Pulse = Math.max(30, Math.min(220, Math.round(baseP + Number(btn.dataset.delta))));
+    if (ui.spo2Val === null) ui.spo2Val = 98;
     renderModal();
   }
   else if (act === 'qa-spo2-preset') {
@@ -971,6 +1107,7 @@ document.addEventListener('click', (ev) => {
   }
   else if (act === 'qa-stool-bristol') {
     ui.stoolBristol = Math.max(1, Math.min(7, Number(btn.dataset.type) || 4));
+    if (!ui.stoolAmount) ui.stoolAmount = 'medium';
     renderModal();
   }
   else if (act === 'qa-stool-color') {
@@ -982,11 +1119,17 @@ document.addEventListener('click', (ev) => {
     renderModal();
   }
   else if (act === 'qa-stool-count-step') {
-    ui.stoolCountDelta = (Number(ui.stoolCountDelta) || 0) + (Number(btn.dataset.delta) || 0);
+    const d = Number(btn.dataset.delta) || 0;
+    if (d > 0 && ui.stoolBristol === null) {
+      ui.stoolBristol = 4;
+      if (!ui.stoolAmount) ui.stoolAmount = 'medium';
+    }
+    ui.stoolCountDelta = (Number(ui.stoolCountDelta) || 0) + d;
     renderModal();
   }
   else if (act === 'qa-stool-count-reset') {
-    ui.stoolCountDelta = -99;
+    ui.stoolBristol = null;
+    ui.stoolCountDelta = 0;
     renderModal();
   }
   else if (act === 'qa-stool-amount') {
@@ -1003,7 +1146,9 @@ document.addEventListener('click', (ev) => {
     renderModal();
   }
   else if (act === 'qa-weight-step') {
-    ui.weightKg = Math.round(Math.max(WEIGHT_MIN_KG, Math.min(WEIGHT_MAX_KG, Number(ui.weightKg || 70) + Number(btn.dataset.delta))) * 10) / 10;
+    const tgt = Number(store.state.profile.weightGoalKg ?? store.state.profile.weightKg) || 70;
+    const baseW = ui.weightKg === null ? tgt : Number(ui.weightKg);
+    ui.weightKg = Math.round(Math.max(WEIGHT_MIN_KG, Math.min(WEIGHT_MAX_KG, baseW + Number(btn.dataset.delta))) * 10) / 10;
     renderModal();
   }
   else if (act === 'qa-weight-cond') {
@@ -1021,12 +1166,20 @@ document.addEventListener('click', (ev) => {
     const lvl = Math.max(1, Math.min(5, Number(btn.dataset.level) || 4));
     ui.moodLevel = lvl;
     ui.moodPleasant = (MOOD_V2_THEMES[lvl] || MOOD_V2_THEMES[4]).pleasant;
+    if (ui.moodEnergy === null || ui.moodEnergy === undefined) {
+      ui.moodEnergyLevel = 'medium';
+      ui.moodEnergy = MOOD_ENERGY_MAP.medium;
+    }
     renderModal();
   }
   else if (act === 'qa-mood-energy') {
     const en = ['low', 'medium', 'high'].includes(btn.dataset.energy) ? btn.dataset.energy : 'medium';
     ui.moodEnergyLevel = en;
     ui.moodEnergy = MOOD_ENERGY_MAP[en];
+    if (ui.moodLevel === null || ui.moodLevel === undefined) {
+      ui.moodLevel = 3;
+      ui.moodPleasant = MOOD_V2_THEMES[3].pleasant;
+    }
     renderModal();
   }
   else if (act === 'qa-mood-simple') { ui.moodEnergy = Number(btn.dataset.e); ui.moodPleasant = Number(btn.dataset.p); ui.moodLevel = moodLevelFromPleasant(ui.moodPleasant); renderModal(); }
@@ -1137,10 +1290,18 @@ document.addEventListener('click', (ev) => {
     if (el) el.value = goal;
   }
   else if (act === 'save-profile') {
+    const es = getEntrySettings();
     store.state.profile.name = document.getElementById('prof-name')?.value?.trim() || store.state.profile.name;
     store.state.profile.weightKg = Math.round(clampNum(document.getElementById('prof-weight')?.value, WEIGHT_MIN_KG, WEIGHT_MAX_KG, store.state.profile.weightKg) * 10) / 10;
-    store.state.profile.kcalGoal = Number(document.getElementById('prof-kcal')?.value) || store.state.profile.kcalGoal;
-    store.state.profile.waterGoal = Number(document.getElementById('prof-water')?.value) || store.state.profile.waterGoal;
+    store.state.profile.weightGoalKg = Math.round(clampNum(document.getElementById('prof-weight-goal')?.value, WEIGHT_MIN_KG, WEIGHT_MAX_KG, store.state.profile.weightGoalKg ?? store.state.profile.weightKg) * 10) / 10;
+    store.state.profile.kcalGoal = Math.round(clampNum(document.getElementById('prof-kcal')?.value, 500, 10000, store.state.profile.kcalGoal));
+    store.state.profile.waterGoal = Math.round(clampNum(document.getElementById('prof-water')?.value, 50, 10000, store.state.profile.waterGoal));
+    store.state.profile.diuresisGoal = Math.round(clampNum(document.getElementById('prof-diuresis-day')?.value, 50, 6000, store.state.profile.diuresisGoal || 1500));
+    const waterCupEl = document.getElementById('prof-water-cup');
+    if (waterCupEl) es.water.goalMl = Math.round(clampNum(waterCupEl.value, 50, 3000, es.water.goalMl || 250));
+    const diuCupEl = document.getElementById('prof-diuresis-cup');
+    if (diuCupEl) es.diuresis.goalMl = Math.round(clampNum(diuCupEl.value, 50, 3000, es.diuresis.goalMl || 250));
+    es.food.plateLimit = Math.round(clampNum(document.getElementById('prof-food-plate')?.value, 100, 5000, es.food.plateLimit || 1000));
     persistState(); render(); showToast(tr('toastSaved'));
   }
   else if (act === 'select-share-preset') {
@@ -1209,63 +1370,104 @@ document.addEventListener('input', (ev) => {
     const uk = store.state.lang === 'uk';
     const gUnit = uk ? 'г' : 'g';
     const setTxt = (eid, v) => { const el = document.getElementById(eid); if (el) el.textContent = v; };
-    setTxt('qa-food-hero-kcal', ui.foodKcal);
-    setTxt('qa-food-hero-macros', `${tr('prot')} ${ui.foodProtein}${gUnit} · ${tr('carb')} ${ui.foodCarbs}${gUnit} · ${uk ? 'Влк' : 'Fib'} ${ui.foodFiber}${gUnit}`);
+    syncQaHero('food');
     setTxt('qa-food-val-protein', `${ui.foodProtein}${gUnit}`);
     setTxt('qa-food-val-carbs', `${ui.foodCarbs}${gUnit}`);
     setTxt('qa-food-val-fiber', `${ui.foodFiber}${gUnit}`);
   } else if (id === 'qa-water-custom') {
-    ui.waterMl = Math.max(0, Number(ev.target.value) || 0);
+    ui.waterMl = ev.target.value === '' ? 0 : Math.max(0, Number(ev.target.value) || 0);
+    syncQaHero('water');
   } else if (id === 'adv-food-plate-limit') {
     const val = parseInt(ev.target.value, 10);
     if (!Number.isNaN(val)) {
       getEntrySettings().food.plateLimit = Math.max(100, Math.min(5000, val));
       persistState();
     }
+  } else if (id === 'adv-food-daily-goal') {
+    const val = parseInt(ev.target.value, 10);
+    if (!Number.isNaN(val)) {
+      store.state.profile.kcalGoal = Math.max(500, Math.min(10000, val));
+      persistState();
+    }
+  } else if (id === 'adv-water-goal') {
+    const val = parseInt(ev.target.value, 10);
+    if (!Number.isNaN(val)) {
+      getEntrySettings().water.goalMl = Math.max(50, Math.min(3000, val));
+      persistState();
+    }
+  } else if (id === 'adv-water-daily-goal') {
+    const val = parseInt(ev.target.value, 10);
+    if (!Number.isNaN(val)) {
+      store.state.profile.waterGoal = Math.max(50, Math.min(10000, val));
+      persistState();
+    }
+  } else if (id === 'adv-diuresis-goal') {
+    const val = parseInt(ev.target.value, 10);
+    if (!Number.isNaN(val)) {
+      getEntrySettings().diuresis.goalMl = Math.max(50, Math.min(3000, val));
+      persistState();
+    }
+  } else if (id === 'adv-diuresis-daily-goal') {
+    const val = parseInt(ev.target.value, 10);
+    if (!Number.isNaN(val)) {
+      store.state.profile.diuresisGoal = Math.max(50, Math.min(6000, val));
+      persistState();
+    }
+  } else if (id === 'adv-weight-goal') {
+    const val = parseFloat(ev.target.value);
+    if (!Number.isNaN(val)) {
+      store.state.profile.weightGoalKg = Math.round(clampNum(val, WEIGHT_MIN_KG, WEIGHT_MAX_KG, store.state.profile.weightKg || 70) * 10) / 10;
+      persistState();
+    }
   } else if (id === 'qa-diuresis-custom') {
-    ui.diuresisMl = Math.max(0, Number(ev.target.value) || 0);
+    ui.diuresisMl = ev.target.value === '' ? 0 : Math.max(0, Number(ev.target.value) || 0);
+    syncQaHero('diuresis');
   } else if (id === 'qa-med-name') {
     ui.tempMedName = ev.target.value;
   } else if (id === 'qa-med-dose') {
     ui.tempMedDose = ev.target.value;
   } else if (id === 'qa-bp-sys' || id === 'qa-bp-dia') {
-    if (id === 'qa-bp-sys') ui.bpSys = Number(ev.target.value) || 120;
-    else ui.bpDia = Number(ev.target.value) || 80;
-    const zone = document.getElementById('qa-bp-zone');
-    if (zone) {
-      const cls = classifyBP(ui.bpSys, ui.bpDia);
-      zone.style.background = `${cls.color}1c`;
-      zone.innerHTML = `<span class="font-medium">WHO / ESC:</span><span class="font-bold" style="color:${cls.color}">${tr('bpZones')[cls.key]}</span>`;
-    }
-  } else if (id === 'qa-bp-pulse') {
-    ui.bpPulse = Number(ev.target.value) || 68;
-  } else if (id === 'qa-spo2-val') {
-    ui.spo2Val = Math.max(50, Math.min(100, Number(ev.target.value) || 98));
-    const zone = document.getElementById('qa-spo2-zone');
-    if (zone) {
-      const cls = classifySpo2(ui.spo2Val);
-      zone.style.background = `${cls.color}1c`;
-      zone.innerHTML = `<span class="font-medium">SpO₂:</span><span class="font-bold" style="color:${cls.color}">${tr('spo2Zones')[cls.key]}</span>`;
-    }
-  } else if (id === 'qa-spo2-pulse') {
-    ui.spo2Pulse = Number(ev.target.value) || 68;
-  } else if (id === 'qa-weight-kg') {
-    ui.weightKg = Math.round(clampNum(ev.target.value, WEIGHT_MIN_KG, WEIGHT_MAX_KG, 70) * 10) / 10;
-    const box = document.getElementById('qa-weight-delta');
-    if (box) {
-      const uk = store.state.lang === 'uk';
-      const prevW = getPrevWeightEntry(ui.selectedDate, ui.qaTime, ui.editingId);
-      if (prevW) {
-        const dW = Math.round((ui.weightKg - Number(prevW.weightKg)) * 10) / 10;
-        const dCol = dW <= 0 ? '#14b8a6' : '#f59e0b';
-        box.innerHTML = `<span class="text-[var(--muted-foreground)]">${uk ? 'Попередній:' : 'Previous:'} <strong class="text-[var(--foreground)] tabular-nums">${Number(prevW.weightKg).toFixed(1)} ${tr('kgUnit')}</strong></span><span class="font-bold tabular-nums" style="color:${dCol}">Δ ${dW > 0 ? '+' : ''}${dW.toFixed(1)} ${tr('kgUnit')}</span>`;
+    if (ev.target.value === '') {
+      if (id === 'qa-bp-sys') ui.bpSys = null;
+      else ui.bpDia = null;
+    } else {
+      const n = Number(ev.target.value);
+      if (Number.isFinite(n)) {
+        if (id === 'qa-bp-sys') ui.bpSys = n;
+        else ui.bpDia = n;
       }
     }
-  } else if (id === 'qa-temp-input') {
-    const tVal = parseFloat(ev.target.value);
-    if (!Number.isNaN(tVal)) {
-      ui.tempC = Math.round(clampNum(tVal, 34.0, 43.0, 36.6) * 10) / 10;
+    syncQaHero('bp');
+  } else if (id === 'qa-bp-pulse') {
+    ui.bpPulse = ev.target.value === '' ? null : (Number(ev.target.value) || null);
+    syncQaHero('bp');
+  } else if (id === 'qa-spo2-val') {
+    if (ev.target.value === '') {
+      ui.spo2Val = null;
+    } else {
+      const n = Number(ev.target.value);
+      if (Number.isFinite(n)) ui.spo2Val = Math.max(50, Math.min(100, n));
     }
+    syncQaHero('spo2');
+  } else if (id === 'qa-spo2-pulse') {
+    ui.spo2Pulse = ev.target.value === '' ? null : (Number(ev.target.value) || null);
+    syncQaHero('spo2');
+  } else if (id === 'qa-weight-kg') {
+    if (ev.target.value === '') {
+      ui.weightKg = null;
+    } else {
+      const n = parseFloat(ev.target.value);
+      if (!Number.isNaN(n)) ui.weightKg = Math.round(clampNum(n, WEIGHT_MIN_KG, WEIGHT_MAX_KG, 70) * 10) / 10;
+    }
+    syncQaHero('weight');
+  } else if (id === 'qa-temp-input') {
+    if (ev.target.value === '') {
+      ui.tempC = null;
+    } else {
+      const tVal = parseFloat(ev.target.value);
+      if (!Number.isNaN(tVal)) ui.tempC = Math.round(clampNum(tVal, 34.0, 43.0, 36.6) * 10) / 10;
+    }
+    syncQaHero('temp');
   } else if (id === 'qa-note') {
     ui.qaNote = ev.target.value;
   } else if (id === 'qa-time') {

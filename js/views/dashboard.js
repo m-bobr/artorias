@@ -1,5 +1,5 @@
 // Today Dashboard tab — responsive 2-col (mobile) / 3-col (tablet+) zero-scroll grid
-import { DASH_DEFAULT, DIURESIS_COLORS, BRISTOL_TYPES, STOOL_AMOUNTS } from '../core/constants.js';
+import { CAT_MAP, DASH_DEFAULT, DIURESIS_COLORS, BRISTOL_TYPES, STOOL_AMOUNTS } from '../core/constants.js';
 import { ICO } from '../core/icons.js';
 import { tr } from '../core/i18n.js';
 import {
@@ -61,31 +61,68 @@ export function renderDashboardTab() {
   const edit = !!ui.dashEdit && !ui.guestShare;
   const layout = loadDashLayout();
   const has = (id) => !ui.guestShare || ui.guestShare.categories.includes(id);
-  const diuPct = st.waterRaw > 0 ? Math.min(100, Math.round((st.diuresisTotal / st.waterRaw) * 100)) : (st.diuresisTotal > 0 ? 100 : 0);
+  const diuGoal = Math.max(50, Math.round(Number(store.state.profile.diuresisGoal) || 1500));
+  const diuPct = st.waterRaw > 0
+    ? Math.min(100, Math.round((st.diuresisTotal / st.waterRaw) * 100))
+    : Math.min(100, Math.round((st.diuresisTotal / diuGoal) * 100));
   const diuBar = getDayDiuresisBarStyle(st.byCat.diuresis);
-  const bar = (pct, fillStyle, label) => `
+  const isCatEmpty = (id) => (st.byCat[id] || []).length === 0;
+  const bar = (pct, fillStyle, label) => pct <= 0 ? `
+    <div class="w-full dash-bar rounded-full hatch-track overflow-hidden flex items-center px-2.5 shrink-0 border border-[var(--border)]/70" style="background-color:var(--background)">
+      <span class="text-[10px] sm:text-[11px] font-bold tabular-nums text-[var(--muted-foreground)]">${label}</span>
+    </div>` : `
     <div class="w-full dash-bar rounded-full hatch-track overflow-hidden flex items-center shrink-0" style="background-color:${fillStyle.track || 'var(--secondary)'}">
       <div class="h-full rounded-full ${fillStyle.cls || ''} flex items-center px-2.5 text-[10px] sm:text-[11px] font-extrabold tabular-nums whitespace-nowrap overflow-hidden transition-all duration-300" style="width:${Math.max(22, pct)}%;${fillStyle.style || ''}">${label}</div>
     </div>`;
 
+  const renderEmptyBody = (corner, sz, { id, placeholder, sub }) => {
+    const cat = CAT_MAP[id];
+    const kpiCls = sz === '1x1' ? 'dash-kpi-sm' : 'dash-kpi-lg';
+    return `
+      <div class="flex items-start justify-between gap-1.5 min-w-0">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="w-2 h-2 rounded-full shrink-0 opacity-70" style="background:${cat ? cat.color : 'var(--muted-foreground)'}" aria-hidden="true"></span>
+          <h2 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">${tr('cat_' + id)}</h2>
+        </div>${corner}
+      </div>
+      <div class="min-w-0 space-y-0.5">
+        <div class="${kpiCls} font-extrabold tracking-tight tabular-nums text-[var(--muted-foreground)]/55 leading-none truncate">${placeholder}</div>
+        <div class="text-[11px] sm:text-xs text-[var(--muted-foreground)] truncate">${sub}</div>
+      </div>`;
+  };
+
   const WIDGETS = {
     diuresis: {
       show: rank >= 5 && has('diuresis'),
+      empty: isCatEmpty('diuresis'),
       cls: 'text-white', style: 'background:#1e1e20',
-      html: (corner, sz) => `
+      html: (corner, sz) => isCatEmpty('diuresis')
+        ? renderEmptyBody(corner, sz, {
+            id: 'diuresis',
+            placeholder: `— <span class="text-xs sm:text-sm font-semibold">/ ${diuGoal} ${tr('ml')}</span>`,
+            sub: tr('dashEmpty')
+          })
+        : `
         <div class="flex items-start justify-between gap-1.5 min-w-0">
           <div class="min-w-0">
             <h2 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">${tr('cat_diuresis')}</h2>
             <div class="text-[11px] sm:text-xs font-semibold tabular-nums mt-0.5 truncate" style="color:var(--ed-matcha)">${st.diuresisCount} ${uk ? 'раз(и)' : 'voids'}</div>
           </div>${corner}
         </div>
-        <div class="${sz === '1x1' ? 'dash-kpi-sm' : 'dash-kpi-lg'} font-extrabold tracking-tight tabular-nums">${st.diuresisTotal} <span class="text-xs sm:text-sm font-medium text-white/60">${tr('ml')}</span></div>
+        <div class="${sz === '1x1' ? 'dash-kpi-sm' : 'dash-kpi-lg'} font-extrabold tracking-tight tabular-nums leading-none truncate">${st.diuresisTotal}<span class="text-xs sm:text-sm font-medium text-white/60"> / ${diuGoal} ${tr('ml')}</span></div>
         ${bar(diuPct, { cls: '', style: `background:${diuBar.background};color:${diuBar.color}`, track: 'rgba(255,255,255,0.12)' }, `${diuPct}%`)}`
     },
     water: {
       show: has('water'),
+      empty: isCatEmpty('water'),
       cls: 'bg-[var(--card)]', style: '',
-      html: (corner, sz) => `
+      html: (corner, sz) => isCatEmpty('water')
+        ? renderEmptyBody(corner, sz, {
+            id: 'water',
+            placeholder: `— <span class="text-xs sm:text-sm font-semibold">/ ${st.waterGoal} ${tr('ml')}</span>`,
+            sub: tr('dashEmpty')
+          })
+        : `
         <div class="flex items-start justify-between gap-1.5 min-w-0">
           <div class="min-w-0">
             <h2 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">${tr('cat_water')}</h2>
@@ -97,8 +134,16 @@ export function renderDashboardTab() {
     },
     food: {
       show: has('food'),
+      empty: isCatEmpty('food'),
       cls: '', style: 'background:var(--ed-matcha);color:#1c1c1e',
-      html: (corner, sz) => `
+      html: (corner, sz) => isCatEmpty('food')
+        ? renderEmptyBody(corner, sz, {
+            id: 'food',
+            placeholder: `— <span class="text-xs sm:text-sm font-semibold">/ ${st.kcalGoal} ${tr('kcal')}</span>`,
+            sub: tr('dashEmpty'),
+            showEmptyBar: false
+          })
+        : `
         <div class="flex items-start justify-between gap-1.5 min-w-0">
           <div class="min-w-0">
             <h2 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">${tr('cat_food')} <span class="text-[11px] sm:text-xs font-bold opacity-70 tabular-nums">${kcalPct}%</span></h2>
@@ -113,69 +158,103 @@ export function renderDashboardTab() {
     },
     mood: {
       show: has('mood'),
+      empty: isCatEmpty('mood'),
       cls: 'text-white', style: `background:${moodBg}`,
-      html: (corner, sz) => `
+      html: (corner, sz) => isCatEmpty('mood')
+        ? renderEmptyBody(corner, sz, {
+            id: 'mood',
+            placeholder: '—',
+            sub: tr('dashEmpty'),
+            showEmptyBar: false
+          })
+        : `
         <div class="flex items-start justify-between gap-1.5 min-w-0">
           <h2 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">${tr('cat_mood')}</h2>${corner}
         </div>
         <div class="min-w-0">
-          <div class="${sz === '1x1' ? 'dash-mood-sm' : 'dash-mood-lg'} font-extrabold line-clamp-2">${lastMood ? esc(moodLabel) : '—'}</div>
-          <div class="text-[11px] sm:text-xs text-white/80 mt-0.5 tabular-nums truncate">${lastMood ? `E ${moodE} · P ${moodP} · ${lastMood.time}` : tr('dashNoMood')}</div>
+          <div class="${sz === '1x1' ? 'dash-mood-sm' : 'dash-mood-lg'} font-extrabold line-clamp-2">${esc(moodLabel)}</div>
+          <div class="text-[11px] sm:text-xs text-white/80 mt-0.5 tabular-nums truncate">E ${moodE} · P ${moodP} · ${lastMood.time}</div>
         </div>`
     },
     temp: {
       show: has('temp'),
+      empty: isCatEmpty('temp'),
       cls: tempTheme.cls, style: tempTheme.style,
-      html: (corner, sz) => `
+      html: (corner, sz) => isCatEmpty('temp')
+        ? renderEmptyBody(corner, sz, {
+            id: 'temp',
+            placeholder: '—°C',
+            sub: tr('dashEmpty'),
+            showEmptyBar: false
+          })
+        : `
         <div class="flex items-start justify-between gap-1.5 min-w-0">
           <h2 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">${tr('cat_temp')}</h2>${corner}
         </div>
         <div class="min-w-0">
-          ${lastTemp ? `
-            <div class="${sz === '1x1' ? 'dash-kpi-sm' : 'dash-kpi-lg'} font-extrabold tracking-tight tabular-nums">${lastTemp.tempC.toFixed(1)}°C</div>
-            <div class="text-[11px] sm:text-xs font-semibold mt-0.5 ${tempTheme.subCls} truncate">${tr('tempStates')[tempCls.key]} · ${lastMed && lastMedElapsed ? `💊 ${lastMedElapsed}` : lastTemp.time}</div>
-          ` : `<div class="text-[11px] sm:text-xs text-[var(--muted-foreground)]">${tr('dashNoVitals')}</div>`}
+          <div class="${sz === '1x1' ? 'dash-kpi-sm' : 'dash-kpi-lg'} font-extrabold tracking-tight tabular-nums">${lastTemp.tempC.toFixed(1)}°C</div>
+          <div class="text-[11px] sm:text-xs font-semibold mt-0.5 ${tempTheme.subCls} truncate">${tr('tempStates')[tempCls.key]} · ${lastMed && lastMedElapsed ? `💊 ${lastMedElapsed}` : lastTemp.time}</div>
         </div>`
     },
     bp: {
       show: has('bp'),
+      empty: isCatEmpty('bp'),
       cls: 'bg-[var(--card)]', style: '',
-      html: (corner, sz) => `
+      html: (corner, sz) => isCatEmpty('bp')
+        ? renderEmptyBody(corner, sz, {
+            id: 'bp',
+            placeholder: '—/—',
+            sub: tr('dashEmpty'),
+            showEmptyBar: false
+          })
+        : `
         <div class="flex items-start justify-between gap-1.5 min-w-0">
           <h2 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">${tr('cat_bp')}</h2>${corner}
         </div>
         <div class="min-w-0">
-          ${lastBp ? `
-            <div class="${sz === '1x1' ? 'dash-kpi-sm' : 'dash-kpi-lg'} font-extrabold tracking-tight tabular-nums">${lastBp.sys}/${lastBp.dia}</div>
-            <div class="text-[11px] sm:text-xs font-semibold mt-0.5 truncate" style="color:${bpCls.color}">${tr('bpZones')[bpCls.key]}${lastBp.pulse ? ` · ♥ ${lastBp.pulse}` : ''}</div>
-          ` : `<div class="text-[11px] sm:text-xs text-[var(--muted-foreground)]">${tr('dashNoVitals')}</div>`}
+          <div class="${sz === '1x1' ? 'dash-kpi-sm' : 'dash-kpi-lg'} font-extrabold tracking-tight tabular-nums">${lastBp.sys}/${lastBp.dia}</div>
+          <div class="text-[11px] sm:text-xs font-semibold mt-0.5 truncate" style="color:${bpCls.color}">${tr('bpZones')[bpCls.key]}${lastBp.pulse ? ` · ♥ ${lastBp.pulse}` : ''}</div>
         </div>`
     },
     spo2: {
       show: has('spo2'),
+      empty: isCatEmpty('spo2'),
       cls: 'bg-[var(--card)]', style: '',
-      html: (corner, sz) => `
+      html: (corner, sz) => isCatEmpty('spo2')
+        ? renderEmptyBody(corner, sz, {
+            id: 'spo2',
+            placeholder: `— <span class="text-xs sm:text-sm font-semibold">%</span>`,
+            sub: tr('dashEmpty'),
+            showEmptyBar: false
+          })
+        : `
         <div class="flex items-start justify-between gap-1.5 min-w-0">
           <h2 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">${tr('cat_spo2')}</h2>${corner}
         </div>
         <div class="min-w-0">
-          ${lastSpo2 ? `
-            <div class="${sz === '1x1' ? 'dash-kpi-sm' : 'dash-kpi-lg'} font-extrabold tracking-tight tabular-nums">${lastSpo2.spo2}<span class="text-xs sm:text-sm font-semibold text-[var(--muted-foreground)]">%</span></div>
-            <div class="text-[11px] sm:text-xs font-semibold mt-0.5 truncate" style="color:${spo2Cls.color}">${tr('spo2Zones')[spo2Cls.key]}${lastSpo2.pulse ? ` · ♥ ${lastSpo2.pulse}` : ''}</div>
-          ` : `<div class="text-[11px] sm:text-xs text-[var(--muted-foreground)]">${tr('dashNoVitals')}</div>`}
+          <div class="${sz === '1x1' ? 'dash-kpi-sm' : 'dash-kpi-lg'} font-extrabold tracking-tight tabular-nums">${lastSpo2.spo2}<span class="text-xs sm:text-sm font-semibold text-[var(--muted-foreground)]">%</span></div>
+          <div class="text-[11px] sm:text-xs font-semibold mt-0.5 truncate" style="color:${spo2Cls.color}">${tr('spo2Zones')[spo2Cls.key]}${lastSpo2.pulse ? ` · ♥ ${lastSpo2.pulse}` : ''}</div>
         </div>`
     },
     stool: {
       show: has('stool'),
+      empty: isCatEmpty('stool'),
       cls: 'bg-[var(--card)]', style: '',
-      html: (corner, sz) => `
+      html: (corner, sz) => isCatEmpty('stool')
+        ? renderEmptyBody(corner, sz, {
+            id: 'stool',
+            placeholder: '—',
+            sub: tr('dashEmpty'),
+            showEmptyBar: false
+          })
+        : `
         <div class="flex items-start justify-between gap-1.5 min-w-0">
           <div class="min-w-0">
             <h2 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">${tr('cat_stool')}</h2>
             <div class="text-[11px] sm:text-xs font-semibold tabular-nums mt-0.5 truncate" style="color:#b45309">${st.stoolCount} ${uk ? 'раз(и)' : 'times'}</div>
           </div>${corner}
         </div>
-        ${lastStool ? (sz === '1x1' ? `
+        ${sz === '1x1' ? `
           <div class="flex flex-col min-w-0">
             <span class="dash-kpi-sm font-extrabold tracking-tight tabular-nums">${tr('stoolTypeShort')} ${lastStool.bristol}</span>
             <span class="text-[11px] sm:text-xs font-semibold mt-0.5 truncate" style="color:${stoolCls.color}">${uk ? stoolCls.zoneUk : stoolCls.zoneEn}</span>
@@ -191,20 +270,26 @@ export function renderDashboardTab() {
               return `<span class="h-4 sm:h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold tabular-nums transition" style="${active ? `background:${b.color};color:#fff;` : 'background:var(--background);color:var(--muted-foreground);opacity:0.65;'}">${b.type}</span>`;
             }).join('')}
           </div>
-        `) : `<div class="text-[11px] sm:text-xs text-[var(--muted-foreground)]">${tr('dashNoVitals')}</div>`}`
+        `}`
     },
     weight: {
       show: has('weight'),
+      empty: isCatEmpty('weight'),
       cls: 'bg-[var(--card)]', style: '',
-      html: (corner, sz) => `
+      html: (corner, sz) => isCatEmpty('weight')
+        ? renderEmptyBody(corner, sz, {
+            id: 'weight',
+            placeholder: `— <span class="text-xs sm:text-sm font-semibold">${tr('kgUnit')}</span>`,
+            sub: lastWeightAny ? `${tr('dashLastWeight')}: ${Number(lastWeightAny.weightKg).toFixed(1)} ${tr('kgUnit')}` : tr('dashEmpty'),
+            showEmptyBar: false
+          })
+        : `
         <div class="flex items-start justify-between gap-1.5 min-w-0">
           <h2 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">${tr('cat_weight')}</h2>${corner}
         </div>
         <div class="min-w-0">
-          ${lastWeightAny ? `
-            <div class="${sz === '1x1' ? 'dash-kpi-sm' : 'dash-kpi-lg'} font-extrabold tracking-tight tabular-nums">${Number(lastWeightAny.weightKg).toFixed(1)}<span class="text-xs sm:text-sm font-semibold text-[var(--muted-foreground)]"> ${tr('kgUnit')}</span></div>
-            <div class="text-[11px] sm:text-xs font-semibold mt-0.5 truncate tabular-nums" style="color:${weightDelta !== null ? (weightDelta <= 0 ? '#14b8a6' : '#f59e0b') : 'var(--muted-foreground)'}">${weightDelta !== null ? `${weightDelta > 0 ? '+' : ''}${weightDelta.toFixed(1)} ${tr('kgUnit')} · ` : ''}${lastWeightToday ? lastWeightToday.time : lastWeightAny.date.slice(5)}</div>
-          ` : `<div class="text-[11px] sm:text-xs text-[var(--muted-foreground)]">${tr('dashNoVitals')}</div>`}
+          <div class="${sz === '1x1' ? 'dash-kpi-sm' : 'dash-kpi-lg'} font-extrabold tracking-tight tabular-nums">${Number(lastWeightToday.weightKg).toFixed(1)}<span class="text-xs sm:text-sm font-semibold text-[var(--muted-foreground)]"> ${tr('kgUnit')}</span></div>
+          <div class="text-[11px] sm:text-xs font-semibold mt-0.5 truncate tabular-nums" style="color:${weightDelta !== null ? (weightDelta <= 0 ? '#14b8a6' : '#f59e0b') : 'var(--muted-foreground)'}">${weightDelta !== null ? `${weightDelta > 0 ? '+' : ''}${weightDelta.toFixed(1)} ${tr('kgUnit')} · ` : ''}${lastWeightToday.time}</div>
         </div>`
     }
   };
@@ -217,16 +302,21 @@ export function renderDashboardTab() {
     const def = WIDGETS[w.id];
     const [rawCs, rs] = w.size.split('x').map(Number);
     const cs = Math.min(cols, Math.max(1, rawCs || 1));
+    const isEmpty = !!def.empty;
     const corner = edit
       ? `<div class="flex items-center gap-1 shrink-0">
           <button data-action="dash-resize" data-id="${w.id}" aria-label="resize" class="dash-resize w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white text-[#1e1e20] inline-flex items-center justify-center shrink-0 text-sm font-bold cursor-pointer">${sizeLabel[w.size]}</button>
           <button data-action="dash-toggle" data-id="${w.id}" aria-label="${uk ? 'Сховати віджет' : 'Hide widget'}" class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/90 text-[#ef4444] inline-flex items-center justify-center shrink-0 text-xs font-black cursor-pointer">✕</button>
         </div>`
+      : isEmpty
+      ? `<span class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] inline-flex items-center justify-center shrink-0"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg></span>`
       : `<span class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white text-[#1e1e20] inline-flex items-center justify-center shrink-0">${ICO.arrowUR}</span>`;
     const act = (!edit && !ui.guestShare) ? `data-action="open-widget-screen" data-cat="${w.id}" role="button" tabindex="0"` : '';
+    const cardCls = isEmpty ? 'dash-widget-empty' : def.cls;
+    const cardStyle = isEmpty ? '' : def.style;
     return `
-      <section data-widget="${w.id}" ${act} class="dash-widget ed-card ${!ui.guestShare && !edit ? 'ed-card-interactive' : ''} ${edit ? 'dash-edit' : ''} ${def.cls} flex flex-col justify-between gap-1"
-        style="grid-column:span ${cs};grid-row:span ${rs};${def.style}">
+      <section data-widget="${w.id}" ${isEmpty ? 'data-empty="true"' : ''} ${act} class="dash-widget ed-card ${!ui.guestShare && !edit ? 'ed-card-interactive' : ''} ${edit ? 'dash-edit' : ''} ${cardCls} flex flex-col justify-between gap-1"
+        style="grid-column:span ${cs};grid-row:span ${rs};${cardStyle}">
         ${def.html(corner, w.size)}
       </section>`;
   }).join('');

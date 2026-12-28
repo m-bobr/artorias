@@ -161,8 +161,10 @@ export function defaultState() {
     profile: {
       name: 'Олександр',
       weightKg: 72,
+      weightGoalKg: 70,
       kcalGoal: 2000,
       waterGoal: 2100,
+      diuresisGoal: 1500,
       vessels: [200, 350, 500],
       diuresisPresets: [150, 250, 350],
       sickMode: false
@@ -416,10 +418,12 @@ export function sanitizeEntrySettings(raw) {
 
   return {
     water: {
+      goalMl: Math.round(clampNum(rawWater.goalMl, 50, 3000, def.water.goalMl)),
       presets: numList(rawWater.presets, 10, 2000, v => Math.round(v), def.water.presets, 1, 8),
       drinks: drinks.length >= 1 ? drinks : def.water.drinks
     },
     diuresis: {
+      goalMl: Math.round(clampNum(rawDiu.goalMl, 50, 3000, def.diuresis.goalMl)),
       presets: numList(rawDiu.presets, 10, 2000, v => Math.round(v), def.diuresis.presets, 1, 8)
     },
     food: {
@@ -468,11 +472,14 @@ export function sanitizeStatePayload(parsed, strict = false) {
     ? parsed.shares.map(sanitizeShare).filter(Boolean)
     : def.shares;
 
+  const cleanWeightKg = Math.round(clampNum(p.weightKg, WEIGHT_MIN_KG, WEIGHT_MAX_KG, def.profile.weightKg) * 10) / 10;
   const cleanProfile = {
     name: safeStr(p.name, 80) || def.profile.name,
-    weightKg: Math.round(clampNum(p.weightKg, WEIGHT_MIN_KG, WEIGHT_MAX_KG, def.profile.weightKg) * 10) / 10,
+    weightKg: cleanWeightKg,
+    weightGoalKg: Math.round(clampNum(p.weightGoalKg, WEIGHT_MIN_KG, WEIGHT_MAX_KG, cleanWeightKg) * 10) / 10,
     kcalGoal: Math.round(clampNum(p.kcalGoal, 500, 10000, def.profile.kcalGoal)),
     waterGoal: Math.round(clampNum(p.waterGoal, 500, 10000, def.profile.waterGoal)),
+    diuresisGoal: Math.round(clampNum(p.diuresisGoal, 200, 6000, def.profile.diuresisGoal)),
     vessels: Array.isArray(p.vessels) && p.vessels.length
       ? p.vessels.map(v => Math.round(clampNum(v, 50, 2000, 250))).slice(0, 6)
       : def.profile.vessels,
