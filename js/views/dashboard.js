@@ -68,7 +68,7 @@ export function renderDashboardTab() {
   const diuBar = getDayDiuresisBarStyle(st.byCat.diuresis);
   const isCatEmpty = (id) => (st.byCat[id] || []).length === 0;
   const bar = (pct, fillStyle, label) => pct <= 0 ? `
-    <div class="w-full dash-bar rounded-full hatch-track overflow-hidden flex items-center px-2.5 shrink-0 border border-[var(--border)]/70" style="background-color:var(--background)">
+    <div class="w-full dash-bar rounded-full hatch-track overflow-hidden flex items-center px-2.5 shrink-0 border border-[var(--border)]" style="background-color:var(--background)">
       <span class="text-[10px] sm:text-[11px] font-bold tabular-nums text-[var(--muted-foreground)]">${label}</span>
     </div>` : `
     <div class="w-full dash-bar rounded-full hatch-track overflow-hidden flex items-center shrink-0" style="background-color:${fillStyle.track || 'var(--secondary)'}">
@@ -86,7 +86,7 @@ export function renderDashboardTab() {
         </div>${corner}
       </div>
       <div class="min-w-0 space-y-0.5">
-        <div class="${kpiCls} font-extrabold tracking-tight tabular-nums text-[var(--muted-foreground)]/55 leading-none truncate">${placeholder}</div>
+        <div class="${kpiCls} font-extrabold tracking-tight tabular-nums text-[var(--muted-foreground)] leading-none truncate">${placeholder}</div>
         <div class="text-[11px] sm:text-xs text-[var(--muted-foreground)] truncate">${sub}</div>
       </div>`;
   };
@@ -95,7 +95,7 @@ export function renderDashboardTab() {
     diuresis: {
       show: rank >= 5 && has('diuresis'),
       empty: isCatEmpty('diuresis'),
-      cls: 'text-white', style: 'background:#1e1e20',
+      cls: 'text-white', style: 'background:var(--ed-charcoal);border:1px solid var(--border)',
       html: (corner, sz) => isCatEmpty('diuresis')
         ? renderEmptyBody(corner, sz, {
             id: 'diuresis',
@@ -109,7 +109,7 @@ export function renderDashboardTab() {
             <div class="text-[11px] sm:text-xs font-semibold tabular-nums mt-0.5 truncate" style="color:var(--ed-matcha)">${st.diuresisCount} ${uk ? 'раз(и)' : 'voids'}</div>
           </div>${corner}
         </div>
-        <div class="${sz === '1x1' ? 'dash-kpi-sm' : 'dash-kpi-lg'} font-extrabold tracking-tight tabular-nums leading-none truncate">${st.diuresisTotal}<span class="text-xs sm:text-sm font-medium text-white/60"> / ${diuGoal} ${tr('ml')}</span></div>
+        <div class="${sz === '1x1' ? 'dash-kpi-sm' : 'dash-kpi-lg'} font-extrabold tracking-tight tabular-nums leading-none truncate">${st.diuresisTotal}<span class="text-xs sm:text-sm font-medium text-white/75"> / ${diuGoal} ${tr('ml')}</span></div>
         ${bar(diuPct, { cls: '', style: `background:${diuBar.background};color:${diuBar.color}`, track: 'rgba(255,255,255,0.12)' }, `${diuPct}%`)}`
     },
     water: {
@@ -151,9 +151,9 @@ export function renderDashboardTab() {
         </div>
         <div class="${sz === '1x1' ? 'dash-kpi-sm' : 'dash-kpi-lg'} font-extrabold tracking-tight tabular-nums truncate">${st.kcal} <span class="text-xs sm:text-sm font-semibold opacity-70">/ ${st.kcalGoal} ${tr('kcal')}</span></div>
         <div class="flex items-center gap-1 text-[10px] sm:text-[11px] font-bold tabular-nums overflow-hidden">
-          <span class="px-1.5 sm:px-2 py-0.5 rounded-full bg-white/55 whitespace-nowrap">${tr('prot')} ${st.protein}</span>
-          <span class="px-1.5 sm:px-2 py-0.5 rounded-full bg-white/55 whitespace-nowrap">${tr('fat')} ${st.fat}</span>
-          <span class="px-1.5 sm:px-2 py-0.5 rounded-full bg-white/55 whitespace-nowrap">${tr('carb')} ${st.carbs}</span>
+          <span class="px-1.5 sm:px-2 py-0.5 rounded-full bg-white/65 whitespace-nowrap">${tr('prot')} ${st.protein}</span>
+          <span class="px-1.5 sm:px-2 py-0.5 rounded-full bg-white/65 whitespace-nowrap">${tr('fat')} ${st.fat}</span>
+          <span class="px-1.5 sm:px-2 py-0.5 rounded-full bg-white/65 whitespace-nowrap">${tr('carb')} ${st.carbs}</span>
         </div>`
     },
     mood: {
@@ -173,7 +173,7 @@ export function renderDashboardTab() {
         </div>
         <div class="min-w-0">
           <div class="${sz === '1x1' ? 'dash-mood-sm' : 'dash-mood-lg'} font-extrabold line-clamp-2">${esc(moodLabel)}</div>
-          <div class="text-[11px] sm:text-xs text-white/80 mt-0.5 tabular-nums truncate">E ${moodE} · P ${moodP} · ${lastMood.time}</div>
+          <div class="text-[11px] sm:text-xs text-white/95 mt-0.5 tabular-nums truncate">E ${moodE} · P ${moodP} · ${lastMood.time}</div>
         </div>`
     },
     temp: {
@@ -251,7 +251,7 @@ export function renderDashboardTab() {
         <div class="flex items-start justify-between gap-1.5 min-w-0">
           <div class="min-w-0">
             <h2 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">${tr('cat_stool')}</h2>
-            <div class="text-[11px] sm:text-xs font-semibold tabular-nums mt-0.5 truncate" style="color:#b45309">${st.stoolCount} ${uk ? 'раз(и)' : 'times'}</div>
+            <div class="text-[11px] sm:text-xs font-semibold tabular-nums mt-0.5 truncate" style="color:var(--stool-text)">${st.stoolCount} ${uk ? 'раз(и)' : 'times'}</div>
           </div>${corner}
         </div>
         ${sz === '1x1' ? `
@@ -289,7 +289,7 @@ export function renderDashboardTab() {
         </div>
         <div class="min-w-0">
           <div class="${sz === '1x1' ? 'dash-kpi-sm' : 'dash-kpi-lg'} font-extrabold tracking-tight tabular-nums">${Number(lastWeightToday.weightKg).toFixed(1)}<span class="text-xs sm:text-sm font-semibold text-[var(--muted-foreground)]"> ${tr('kgUnit')}</span></div>
-          <div class="text-[11px] sm:text-xs font-semibold mt-0.5 truncate tabular-nums" style="color:${weightDelta !== null ? (weightDelta <= 0 ? '#14b8a6' : '#f59e0b') : 'var(--muted-foreground)'}">${weightDelta !== null ? `${weightDelta > 0 ? '+' : ''}${weightDelta.toFixed(1)} ${tr('kgUnit')} · ` : ''}${lastWeightToday.time}</div>
+          <div class="text-[11px] sm:text-xs font-semibold mt-0.5 truncate tabular-nums" style="color:${weightDelta !== null ? (weightDelta <= 0 ? 'var(--success-text)' : 'var(--warning-text)') : 'var(--muted-foreground)'}">${weightDelta !== null ? `${weightDelta > 0 ? '+' : ''}${weightDelta.toFixed(1)} ${tr('kgUnit')} · ` : ''}${lastWeightToday.time}</div>
         </div>`
     }
   };
@@ -305,8 +305,8 @@ export function renderDashboardTab() {
     const isEmpty = !!def.empty;
     const corner = edit
       ? `<div class="flex items-center gap-1 shrink-0">
-          <button data-action="dash-resize" data-id="${w.id}" aria-label="resize" class="dash-resize w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white text-[#1e1e20] inline-flex items-center justify-center shrink-0 text-sm font-bold cursor-pointer">${sizeLabel[w.size]}</button>
-          <button data-action="dash-toggle" data-id="${w.id}" aria-label="${uk ? 'Сховати віджет' : 'Hide widget'}" class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/90 text-[#ef4444] inline-flex items-center justify-center shrink-0 text-xs font-black cursor-pointer">✕</button>
+          <button data-action="dash-resize" data-id="${w.id}" aria-label="${uk ? 'Змінити розмір віджета' : 'Resize widget'}" class="dash-resize tap-expand w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white text-[#1e1e20] inline-flex items-center justify-center shrink-0 text-sm font-bold cursor-pointer">${sizeLabel[w.size]}</button>
+          <button data-action="dash-toggle" data-id="${w.id}" aria-label="${uk ? 'Сховати віджет' : 'Hide widget'}" class="tap-expand w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 text-[#b91c1c] inline-flex items-center justify-center shrink-0 text-xs font-black cursor-pointer">✕</button>
         </div>`
       : isEmpty
       ? `<span class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] inline-flex items-center justify-center shrink-0"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg></span>`
@@ -328,15 +328,15 @@ export function renderDashboardTab() {
       <div class="flex items-center gap-2 shrink-0 overflow-x-auto no-scrollbar">
         ${edit ? `
           <span class="text-xs font-semibold text-[var(--muted-foreground)] shrink-0">${uk ? 'Перетягуйте, змінюйте розмір' : 'Drag to reorder, tap to resize'}</span>
-          <button data-action="dash-reset" class="ml-auto px-3.5 py-1.5 rounded-full bg-[var(--card)] text-xs font-semibold shrink-0 cursor-pointer">${uk ? 'Скинути' : 'Reset'}</button>
-          <button data-action="dash-done" class="px-4 py-1.5 rounded-full text-xs font-bold shrink-0 cursor-pointer" style="background:var(--ed-matcha);color:#1c1c1e">${uk ? 'Готово' : 'Done'}</button>
+          <button data-action="dash-reset" class="ml-auto min-h-[40px] px-3.5 py-1.5 rounded-full bg-[var(--card)] text-xs font-semibold shrink-0 cursor-pointer">${uk ? 'Скинути' : 'Reset'}</button>
+          <button data-action="dash-done" class="min-h-[40px] px-4 py-1.5 rounded-full text-xs font-bold shrink-0 cursor-pointer" style="background:var(--ed-matcha);color:#1c1c1e">${uk ? 'Готово' : 'Done'}</button>
         ` : `
-          <button data-action="open-achievements" aria-label="${tr('streakTitle')}: ${streak.current}" class="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-full bg-[var(--card)] text-xs font-semibold shrink-0 cursor-pointer transition hover:opacity-85">
-            <span class="inline-flex items-center shrink-0" style="color:${streak.current > 0 ? '#f97316' : 'var(--muted-foreground)'}">${ICO.flame}</span>
+          <button data-action="open-achievements" aria-label="${tr('streakTitle')}: ${streak.current}" class="inline-flex items-center gap-1.5 min-h-[40px] pl-3 pr-2 py-1.5 rounded-full bg-[var(--card)] text-xs font-semibold shrink-0 cursor-pointer transition hover:opacity-85">
+            <span class="inline-flex items-center shrink-0" style="color:${streak.current > 0 ? 'var(--streak-text)' : 'var(--muted-foreground)'}">${ICO.flame}</span>
             <span>${tr('streakTitle')}</span>
-            <span class="min-w-6 h-6 px-1.5 rounded-full inline-flex items-center justify-center text-[11px] font-extrabold tabular-nums" style="${streak.current > 0 && streak.loggedToday ? 'background:rgba(249,115,22,0.18);color:#ea580c' : 'background:var(--background);color:var(--foreground)'}">${streak.current}</span>
+            <span class="min-w-6 h-6 px-1.5 rounded-full inline-flex items-center justify-center text-[11px] font-extrabold tabular-nums" style="${streak.current > 0 && streak.loggedToday ? 'background:rgba(249,115,22,0.18);color:var(--streak-text)' : 'background:var(--background);color:var(--foreground)'}">${streak.current}</span>
           </button>
-          ${!ui.guestShare ? `<button data-action="dash-edit" class="ml-auto inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--card)] text-xs font-semibold shrink-0 cursor-pointer transition hover:opacity-85">✎ <span>${uk ? 'Віджети' : 'Widgets'}</span></button>` : ''}
+          ${!ui.guestShare ? `<button data-action="dash-edit" class="ml-auto inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 rounded-full bg-[var(--card)] text-xs font-semibold shrink-0 cursor-pointer transition hover:opacity-85">✎ <span>${uk ? 'Віджети' : 'Widgets'}</span></button>` : ''}
         `}
       </div>
       ${edit ? `<div class="flex flex-wrap items-center gap-1.5 shrink-0">${renderDashTogglePills(layout)}</div>` : ''}

@@ -1,25 +1,24 @@
 // Master controller: rendering, modal orchestration, CSV/JSON export & event delegation
 import {
-  SCHEMA_VERSION, DRINK_TYPES, DIURESIS_COLORS, BP_CONTEXTS, MEAL_SLOTS,
-  SPO2_CONTEXTS, STOOL_AMOUNTS, STOOL_COLORS, WEIGHT_CONTEXTS,
-  WEIGHT_MIN_KG, WEIGHT_MAX_KG, MOOD_V2_THEMES, MOOD_ENERGY_MAP, createDefaultEntrySettings
+  SCHEMA_VERSION, DRINK_TYPES, DIURESIS_COLORS, MEAL_SLOTS,
+  STOOL_COLORS, WEIGHT_MIN_KG, WEIGHT_MAX_KG, MOOD_V2_THEMES, MOOD_ENERGY_MAP, createDefaultEntrySettings
 } from '../core/constants.js';
 import { tr } from '../core/i18n.js';
 import {
   parseDate, fmtDate, addDays, todayStr, nowTimeStr, uid,
   clampNum, calcNutrition, moodFromCoords, moodColorFromCoords, moodLevelFromPleasant,
-  normalizeDiuresisColor, classifyBP, classifySpo2
+  normalizeDiuresisColor, encodeBase64Utf8
 } from '../core/clinical.js';
 import {
   store, ui, versionRank, getActiveCategories, getEntrySettings,
   persistState, saveSnapshot, getDashCols
 } from '../core/state.js';
 import {
-  defaultState, createDemoEntries, loadState, loadSnapshots, saveSnapshots,
+  defaultState, createDemoEntries, loadState, loadSnapshots,
   applyTheme, isDarkActive, setQuotaErrorHandler
 } from '../core/storage.js';
-import { getVisibleEntries, getDayStats, getPrevWeightEntry } from '../core/analytics.js';
-import { getAllLocalFoods, searchLocalFoods, searchOpenFoodFacts, lookupBarcodeOFF } from '../core/food-api.js';
+import { getVisibleEntries, getDayStats } from '../core/analytics.js';
+import { getAllLocalFoods, searchOpenFoodFacts, lookupBarcodeOFF } from '../core/food-api.js';
 import { renderHeader, renderSickModeBanner, isSubPageTab } from '../components/header.js';
 import { renderDayCard } from '../components/timeline.js';
 import { renderQuickAddModal, renderWidgetScreen, renderWidgetScreenInner, renderAddScreen, renderAddScreenInner, renderQaHeroStage } from '../components/forms.js';
@@ -102,10 +101,10 @@ export function initApp() {
     `}
   `;
 
-  renderModal();
+  renderModal(false);
 }
 
-function renderModal() {
+function renderModal(refreshSubScreen = true) {
   const root = document.getElementById('modal-root');
   if (!root) return;
   if (ui.modal === 'quickAdd') root.innerHTML = renderQuickAddModal();
@@ -114,12 +113,14 @@ function renderModal() {
   else if (ui.modal === 'report') root.innerHTML = renderReportModal();
   else {
     root.innerHTML = '';
-    if (ui.tab === 'widget') {
-      const ws = document.getElementById('widget-screen-root');
-      if (ws) ws.innerHTML = renderWidgetScreenInner();
-    } else if (ui.tab === 'add') {
-      const addEl = document.getElementById('add-screen-root');
-      if (addEl) addEl.innerHTML = renderAddScreenInner();
+    if (refreshSubScreen) {
+      if (ui.tab === 'widget') {
+        const ws = document.getElementById('widget-screen-root');
+        if (ws) ws.innerHTML = renderWidgetScreenInner();
+      } else if (ui.tab === 'add') {
+        const addEl = document.getElementById('add-screen-root');
+        if (addEl) addEl.innerHTML = renderAddScreenInner();
+      }
     }
   }
 
@@ -624,7 +625,7 @@ function buildShareLink(sh) {
     profile: { name: store.state.profile.name, kcalGoal: store.state.profile.kcalGoal, waterGoal: store.state.profile.waterGoal },
     entries: filtered.slice(-80)
   };
-  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  const b64 = encodeBase64Utf8(JSON.stringify(payload));
   const base = location.href.split('#')[0];
   return `${base}#artorias_share=${b64}`;
 }
@@ -1591,7 +1592,7 @@ document.addEventListener('keydown', (ev) => {
     const [cat, field] = ev.target.dataset.advEnter.split(':');
     document.querySelector(`[data-action="adv-add-item"][data-cat="${cat}"][data-field="${field}"]`)?.click();
   }
-  else if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('[role="button"][data-action="open-day-tab"], [role="button"][data-action="select-date"]')) {
+  else if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('[role="button"][data-action="open-day-tab"], [role="button"][data-action="select-date"], [role="button"][data-action="open-widget-screen"]')) {
     ev.preventDefault();
     ev.target.click();
   }

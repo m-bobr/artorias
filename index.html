@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -15,6 +16,9 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <title>Artorias v1.2 — Трекер здоров'я</title>
   <meta name="description" content="Local-first mobile & tablet health tracker for nutrition, hydration, diuresis, SpO₂, stool (Bristol scale), weight, temperature, blood pressure, and mood." />
+  <link rel="preload" href="./vendor/tailwindcss.min.js" as="script" />
+  <link rel="modulepreload" href="./js/app.js" />
+  <link rel="modulepreload" href="./js/actions/controller.js" />
   <script src="./vendor/tailwindcss.min.js"></script>
   <link rel="stylesheet" href="./css/tokens.css" />
   <link rel="stylesheet" href="./css/layout.css" />
@@ -26,7 +30,7 @@
   <!-- Quick Add / Edit Bottom Sheet & Modals mount -->
   <div id="modal-root"></div>
   <!-- Toast notification -->
-  <div id="toast-root" class="fixed top-4 right-4 z-[80] flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toast-root" aria-live="polite" aria-atomic="false" class="fixed top-4 right-4 z-[80] flex flex-col gap-2 pointer-events-none"></div>
 
   <script type="module" src="./js/app.js"></script>
   <script src="./pwa.js" defer></script>

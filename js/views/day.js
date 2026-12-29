@@ -42,9 +42,9 @@ export function renderDayTab() {
   const navControls = `
     <div class="flex items-center gap-1 shrink-0">
       ${!isToday ? `
-        <button type="button" data-action="dash-today" class="h-9 px-2.5 rounded-xl text-[11px] font-bold cursor-pointer transition-all active:scale-95 ${ctrlCls}">${tr('today')}</button>
+        <button type="button" data-action="dash-today" class="h-10 px-3 rounded-xl text-[11px] font-bold cursor-pointer transition-all active:scale-95 ${ctrlCls}">${tr('today')}</button>
       ` : ''}
-      <button type="button" data-action="go-calendar" aria-label="${tr('dashOpenCalendar')}" class="w-9 h-9 rounded-xl inline-flex items-center justify-center cursor-pointer transition-all active:scale-95 ${ctrlCls}">
+      <button type="button" data-action="go-calendar" aria-label="${tr('dashOpenCalendar')}" class="w-10 h-10 rounded-xl inline-flex items-center justify-center cursor-pointer transition-all active:scale-95 ${ctrlCls}">
         ${ICO.cal}
       </button>
     </div>`;
@@ -160,6 +160,7 @@ export function initDayInteractions({ onShiftDay, onDeleteEntry, onEditEntry }) 
 
   function moveEntrySwipe(x, y) {
     if (!entrySwipe || entrySwipe.cancelled) return;
+    if (!entrySwipe.wrap.isConnected) { entrySwipe = null; return; }
     const dx = x - entrySwipe.startX;
     const dy = y - entrySwipe.startY;
     if (!entrySwipe.active) {
@@ -191,6 +192,7 @@ export function initDayInteractions({ onShiftDay, onDeleteEntry, onEditEntry }) 
     if (!entrySwipe) return;
     const s = entrySwipe;
     entrySwipe = null;
+    if (!s.wrap.isConnected) return;
     if (!s.active || s.cancelled) {
       s.card.style.transition = '';
       s.card.style.transform = '';

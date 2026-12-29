@@ -12,7 +12,9 @@ export function showToast(msg) {
   const root = document.getElementById('toast-root');
   if (!root) return;
   const el = document.createElement('div');
-  el.className = 'px-3.5 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] shadow-lg text-xs font-medium text-[var(--foreground)] animate-sheet';
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-live', 'polite');
+  el.className = 'max-w-full break-words px-3.5 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] shadow-lg text-xs font-medium text-[var(--foreground)] animate-sheet';
   el.textContent = msg;
   root.appendChild(el);
   setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 2300);
@@ -22,20 +24,20 @@ export function renderVersionsModal() {
   const snaps = loadSnapshots();
   return `
     <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" data-action="close-modal-bg">
-      <div class="w-full sm:max-w-lg bg-[var(--card)] border border-[var(--border)] rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[88vh] flex flex-col animate-sheet">
-        <div class="px-4 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
-          <div>
-            <h3 class="text-sm font-bold">${tr('versionManager')}</h3>
+      <div role="dialog" aria-modal="true" aria-labelledby="versions-modal-title" class="w-full sm:max-w-lg bg-[var(--card)] border border-[var(--border)] rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[88vh] flex flex-col animate-sheet">
+        <div class="px-4 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h3 id="versions-modal-title" class="text-sm font-bold">${tr('versionManager')}</h3>
             <p class="text-xs text-[var(--muted-foreground)] mt-0.5">${tr('versionManagerDesc')}</p>
           </div>
-          <button data-action="close-modal" class="p-1.5 rounded-lg hover:bg-[var(--background)] cursor-pointer">${ICO.close}</button>
+          <button data-action="close-modal" aria-label="${tr('close')}" class="w-10 h-10 rounded-full inline-flex items-center justify-center hover:bg-[var(--background)] cursor-pointer shrink-0">${ICO.close}</button>
         </div>
         <div class="p-4 overflow-y-auto space-y-4">
           <div class="space-y-2">
             ${[...VERSIONS].reverse().map(v => {
               const isCur = store.state.activeVersion === v.id;
               return `
-                <div class="p-3 rounded-xl border ${isCur ? 'border-[var(--primary)] bg-[var(--primary)]/10' : 'border-[var(--border)] bg-[var(--background)]'}">
+                <div class="p-3 rounded-xl border ${isCur ? 'border-[var(--primary)] bg-[var(--primary-soft)]' : 'border-[var(--border)] bg-[var(--background)]'}">
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
                       <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">${v.id}</span>
@@ -43,7 +45,7 @@ export function renderVersionsModal() {
                     </div>
                     ${isCur
                       ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">${tr('activeBadge')}</span>`
-                      : `<button data-action="switch-version" data-ver="${v.id}" class="px-3 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] text-xs font-semibold cursor-pointer">${tr('switchToBtn')}</button>`
+                      : `<button data-action="switch-version" data-ver="${v.id}" class="min-h-[40px] px-3.5 py-1.5 rounded-full bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] text-xs font-semibold cursor-pointer shrink-0">${tr('switchToBtn')}</button>`
                     }
                   </div>
                   <p class="text-xs text-[var(--muted-foreground)] mt-1.5 leading-relaxed">${store.state.lang === 'uk' ? v.descUk : v.descEn}</p>
@@ -55,15 +57,15 @@ export function renderVersionsModal() {
           <div class="pt-3 border-t border-[var(--border)] space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-xs font-bold">${tr('snapshotsTitle')}</span>
-              <button data-action="create-snapshot" class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-semibold cursor-pointer">${tr('createSnapshotBtn')}</button>
+              <button data-action="create-snapshot" class="min-h-[40px] px-3.5 py-1.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-semibold cursor-pointer">${tr('createSnapshotBtn')}</button>
             </div>
             ${snaps.length === 0 ? `<p class="text-xs text-[var(--muted-foreground)]">—</p>` : snaps.map(sn => `
               <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2 text-xs">
-                <div>
+                <div class="min-w-0">
                   <div class="font-semibold">${esc(sn.label)} <span class="font-mono text-[var(--muted-foreground)]">(${sn.version})</span></div>
                   <div class="text-[var(--muted-foreground)]">${sn.createdAt.slice(0, 16).replace('T', ' ')} · ${sn.entryCount} ${store.state.lang === 'uk' ? 'записів' : 'entries'}</div>
                 </div>
-                <button data-action="restore-snapshot" data-id="${sn.id}" class="px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] font-medium cursor-pointer">${tr('restoreBtn')}</button>
+                <button data-action="restore-snapshot" data-id="${sn.id}" class="min-h-[40px] px-3 py-1.5 rounded-full bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] font-medium cursor-pointer shrink-0">${tr('restoreBtn')}</button>
               </div>
             `).join('')}
           </div>
@@ -91,17 +93,17 @@ export function renderRecipeModal() {
 
   return `
     <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" data-action="close-modal-bg">
-      <div class="w-full sm:max-w-lg bg-[var(--card)] border border-[var(--border)] rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[88vh] flex flex-col animate-sheet">
-        <div class="px-4 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
-          <h3 class="text-sm font-bold">${tr('recipeTitle')}</h3>
-          <button data-action="back-to-qa" class="p-1.5 rounded-lg hover:bg-[var(--background)] cursor-pointer">${ICO.close}</button>
+      <div role="dialog" aria-modal="true" aria-labelledby="recipe-modal-title" class="w-full sm:max-w-lg bg-[var(--card)] border border-[var(--border)] rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[88vh] flex flex-col animate-sheet">
+        <div class="px-4 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-2">
+          <h3 id="recipe-modal-title" class="text-sm font-bold">${tr('recipeTitle')}</h3>
+          <button data-action="back-to-qa" aria-label="${tr('close')}" class="w-10 h-10 rounded-full inline-flex items-center justify-center hover:bg-[var(--background)] cursor-pointer shrink-0">${ICO.close}</button>
         </div>
         <div class="p-4 overflow-y-auto space-y-3 text-xs">
           <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--background)] border border-[var(--border)]">
-            <button data-action="recipe-mode" data-mode="multi" class="py-1.5 rounded-lg font-semibold cursor-pointer ${ui.recipeMode === 'multi' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]'}">${tr('recipeModeMulti')}</button>
-            <button data-action="recipe-mode" data-mode="simple" class="py-1.5 rounded-lg font-semibold cursor-pointer ${ui.recipeMode === 'simple' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]'}">${tr('recipeModeSimple')}</button>
+            <button data-action="recipe-mode" data-mode="multi" aria-pressed="${ui.recipeMode === 'multi' ? 'true' : 'false'}" class="min-h-[40px] py-1.5 rounded-lg font-semibold cursor-pointer ${ui.recipeMode === 'multi' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]'}">${tr('recipeModeMulti')}</button>
+            <button data-action="recipe-mode" data-mode="simple" aria-pressed="${ui.recipeMode === 'simple' ? 'true' : 'false'}" class="min-h-[40px] py-1.5 rounded-lg font-semibold cursor-pointer ${ui.recipeMode === 'simple' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]'}">${tr('recipeModeSimple')}</button>
           </div>
-          <input id="rec-name" type="text" value="${esc(ui.recipeName)}" placeholder="${tr('recipeNamePh')}" class="w-full px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-sm" />
+          <input id="rec-name" type="text" value="${esc(ui.recipeName)}" placeholder="${tr('recipeNamePh')}" aria-label="${tr('recipeNamePh')}" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-sm" />
 
           ${ui.recipeMode === 'simple' ? `
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -112,10 +114,10 @@ export function renderRecipeModal() {
             </div>
           ` : `
             <div class="space-y-2">
-              <input id="rec-ing-search" type="text" value="${esc(ui.recipeIngSearch)}" placeholder="${tr('foodSearchPh')}" class="w-full px-3 py-1.5 rounded-xl bg-[var(--background)] border border-[var(--border)]" />
+              <input id="rec-ing-search" type="text" value="${esc(ui.recipeIngSearch)}" placeholder="${tr('foodSearchPh')}" aria-label="${tr('foodSearchPh')}" class="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-[var(--background)] border border-[var(--border)]" />
               <div class="flex flex-wrap gap-1.5">
                 ${ingSearchResults.map(f => `
-                  <button data-action="rec-add-ing" data-id="${f.id}" class="px-2 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] hover:border-[#10b981] cursor-pointer">+ ${esc(store.state.lang === 'uk' ? f.uk : f.en)}</button>
+                  <button data-action="rec-add-ing" data-id="${f.id}" class="min-h-[36px] px-2.5 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] hover:border-[var(--ed-matcha)] cursor-pointer">+ ${esc(store.state.lang === 'uk' ? f.uk : f.en)}</button>
                 `).join('')}
               </div>
               ${ui.recipeIngredients.length ? `
@@ -124,9 +126,9 @@ export function renderRecipeModal() {
                     <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
                       <span class="truncate font-medium">${esc(store.state.lang === 'uk' ? it.food.uk : it.food.en)}</span>
                       <div class="flex items-center gap-1.5 shrink-0">
-                        <input data-action="rec-ing-g" data-idx="${idx}" type="number" min="1" value="${it.grams}" class="w-16 px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-right tabular-nums" />
+                        <input data-action="rec-ing-g" data-idx="${idx}" type="number" min="1" value="${it.grams}" aria-label="${esc(store.state.lang === 'uk' ? it.food.uk : it.food.en)} (g)" class="w-16 min-h-[36px] px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-right tabular-nums" />
                         <span>г</span>
-                        <button data-action="rec-del-ing" data-idx="${idx}" class="text-[#ef4444] cursor-pointer">✕</button>
+                        <button data-action="rec-del-ing" data-idx="${idx}" aria-label="${tr('delete')}" class="tap-expand w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--danger-text)] hover:bg-[var(--card)] cursor-pointer">✕</button>
                       </div>
                     </div>
                   `).join('')}
@@ -138,9 +140,9 @@ export function renderRecipeModal() {
             </div>
           `}
         </div>
-        <div class="px-4 py-3 border-t border-[var(--border)] flex justify-end gap-2">
-          <button data-action="back-to-qa" class="px-4 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs cursor-pointer">${tr('cancel')}</button>
-          <button data-action="save-recipe" class="px-4 py-2 rounded-xl bg-[#10b981] text-white text-xs font-semibold cursor-pointer">${tr('saveToMyFoods')}</button>
+        <div class="px-4 py-3 border-t border-[var(--border)] flex justify-end gap-2 modal-footer-safe">
+          <button data-action="back-to-qa" class="min-h-[40px] px-4 py-2 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs font-semibold cursor-pointer">${tr('cancel')}</button>
+          <button data-action="save-recipe" class="min-h-[40px] px-4 py-2 rounded-full text-xs font-bold cursor-pointer hover:opacity-90" style="background:var(--ed-matcha);color:#1c1c1e">${tr('saveToMyFoods')}</button>
         </div>
       </div>
     </div>
@@ -172,18 +174,18 @@ export function renderReportModal() {
 
   return `
     <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" data-action="close-modal-bg">
-      <div id="print-report-area" class="w-full max-w-2xl bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl max-h-[88vh] flex flex-col">
-        <div class="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between">
-          <div>
-            <h3 class="text-base font-bold">Artorias — ${reportHeading}</h3>
+      <div id="print-report-area" role="dialog" aria-modal="true" aria-labelledby="report-modal-title" class="w-full max-w-2xl bg-[var(--card)] border border-[var(--border)] rounded-2xl shadow-2xl max-h-[88vh] flex flex-col">
+        <div class="px-5 py-4 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h3 id="report-modal-title" class="text-base font-bold">Artorias — ${reportHeading}</h3>
             <p class="text-xs text-[var(--muted-foreground)]">${esc(store.state.profile.name)} · ${cutoff} – ${todayStr()}</p>
           </div>
-          <div class="flex items-center gap-2 no-print">
-            <button data-action="print-now" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer">${ICO.print}<span>PDF / Print</span></button>
-            <button data-action="close-modal" class="p-1.5 rounded-lg hover:bg-[var(--background)] cursor-pointer">${ICO.close}</button>
+          <div class="flex items-center gap-2 no-print shrink-0">
+            <button data-action="print-now" class="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer">${ICO.print}<span>PDF / Print</span></button>
+            <button data-action="close-modal" aria-label="${tr('close')}" class="w-10 h-10 rounded-full inline-flex items-center justify-center hover:bg-[var(--background)] cursor-pointer shrink-0">${ICO.close}</button>
           </div>
         </div>
-        <div class="p-5 overflow-y-auto space-y-4">
+        <div class="p-5 overflow-y-auto overflow-x-auto space-y-4">
           ${ui.reportType === 'diuresis' ? (diuresisDays.length === 0 ? `<p class="text-xs text-[var(--muted-foreground)]">—</p>` : `
             <table class="w-full text-xs text-left border-collapse">
               <thead>
@@ -197,7 +199,7 @@ export function renderReportModal() {
               </thead>
               <tbody>
                 ${diuresisDays.map(r => `
-                  <tr class="border-b border-[var(--border)]/60">
+                  <tr class="border-b border-[var(--border)]">
                     <td class="py-2 pr-3 tabular-nums">${r.date}</td>
                     <td class="py-2 pr-3 tabular-nums">${r.st.waterRaw} ${tr('ml')}</td>
                     <td class="py-2 pr-3 font-bold tabular-nums">${r.st.diuresisTotal} ${tr('ml')} (${r.st.diuresisCount})</td>
@@ -223,7 +225,7 @@ export function renderReportModal() {
                 ${entries.map(e => {
                   if (ui.reportType === 'bp') {
                     const cls = classifyBP(e.sys, e.dia);
-                    return `<tr class="border-b border-[var(--border)]/60">
+                    return `<tr class="border-b border-[var(--border)]">
                       <td class="py-2 pr-3 tabular-nums">${e.date}</td>
                       <td class="py-2 pr-3 tabular-nums">${e.time}</td>
                       <td class="py-2 pr-3 font-bold tabular-nums">${e.sys}/${e.dia}</td>
@@ -232,7 +234,7 @@ export function renderReportModal() {
                       <td class="py-2">${(e.bpContext || []).join(', ')}${e.bpMedTaken ? ' (meds)' : ''}</td>
                     </tr>`;
                   } else {
-                    return `<tr class="border-b border-[var(--border)]/60">
+                    return `<tr class="border-b border-[var(--border)]">
                       <td class="py-2 pr-3 tabular-nums">${e.date}</td>
                       <td class="py-2 pr-3 tabular-nums">${e.time}</td>
                       <td class="py-2 pr-3 font-bold tabular-nums">${e.tempC}°C</td>

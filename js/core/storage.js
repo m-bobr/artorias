@@ -2,9 +2,9 @@
 import {
   STORAGE_KEY, SNAPSHOTS_KEY, THEME_KEY,
   LEGACY_STORAGE_KEY, LEGACY_SNAPSHOTS_KEYS, LEGACY_THEME_KEY,
-  SCHEMA_VERSION, CATEGORIES, VERSIONS,
+  SCHEMA_VERSION,
   VALID_CAT_IDS, VALID_VER_IDS, DATE_RE, TIME_RE,
-  DRINK_TYPES, DIURESIS_COLORS, LEGACY_DIURESIS_MAP, STOOL_COLORS, MEAL_SLOTS, TEMP_METHODS,
+  DIURESIS_COLORS, LEGACY_DIURESIS_MAP, STOOL_COLORS, MEAL_SLOTS, TEMP_METHODS,
   WEIGHT_MIN_KG, WEIGHT_MAX_KG, createDefaultEntrySettings
 } from './constants.js';
 import { todayStr, addDays, uid, safeStr, clampNum } from './clinical.js';
@@ -43,7 +43,6 @@ export function applyTheme(mode) {
   else root.removeAttribute('data-theme');
   try { localStorage.setItem(THEME_KEY, mode); } catch (_) {}
 }
-applyTheme(getSavedTheme());
 applyTheme(getSavedTheme());
 
 export function createDemoEntries() {

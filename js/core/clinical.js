@@ -52,9 +52,9 @@ export function getTempWidgetStyle(tempC) {
   }
   const { key } = classifyTemp(Number(tempC));
   if (key === 'highFever') return { key, cls: 'text-white', style: 'background:#dc2626', subCls: 'text-white/85' };
-  if (key === 'fever') return { key, cls: 'text-white', style: 'background:#ea580c', subCls: 'text-white/85' };
+  if (key === 'fever') return { key, cls: 'text-white', style: 'background:#c2410c', subCls: 'text-white/85' };
   if (key === 'lowFever') return { key, cls: '', style: 'background:#facc15;color:#1c1c1e', subCls: 'opacity-75' };
-  return { key, cls: 'text-white', style: 'background:#16a34a', subCls: 'text-white/85' };
+  return { key, cls: 'text-white', style: 'background:#15803d', subCls: 'text-white/85' };
 }
 
 export function classifySpo2(val) {
@@ -96,10 +96,10 @@ export function moodColorFromCoords(energy, pleasant) {
   const p = Number(pleasant ?? 5);
   const hiE = e >= 5.5;
   const hiP = p >= 5.5;
-  if (hiE && hiP) return (e >= 8 && p >= 8) ? '#059669' : '#16a34a';
-  if (!hiE && hiP) return p >= 8 ? '#0284c7' : '#0ea5e9';
-  if (hiE && !hiP) return e >= 8 ? '#dc2626' : '#ef4444';
-  return e <= 3 ? '#be185d' : '#db2777';
+  if (hiE && hiP) return (e >= 8 && p >= 8) ? '#047857' : '#15803d';
+  if (!hiE && hiP) return p >= 8 ? '#075985' : '#0369a1';
+  if (hiE && !hiP) return e >= 8 ? '#991b1b' : '#b91c1c';
+  return e <= 3 ? '#9d174d' : '#be185d';
 }
 
 export function getDayMoodBackground(moodEntries) {

@@ -34,7 +34,7 @@ export function renderProfileTab() {
             <label class="space-y-1">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-[var(--muted-foreground)] font-medium">💧 ${tr('dailyWaterGoal')}</span>
-                <button type="button" data-action="auto-water" class="text-[var(--link)] hover:underline font-semibold cursor-pointer">${tr('autoWaterBtn')}</button>
+                <button type="button" data-action="auto-water" class="tap-expand text-[var(--link)] hover:underline font-semibold cursor-pointer rounded-md px-1">${tr('autoWaterBtn')}</button>
               </div>
               <input id="prof-water" type="number" min="50" max="10000" step="50" value="${Number(p.waterGoal) || 2100}" class="w-full min-h-[42px] px-3.5 py-2 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-sm tabular-nums" />
             </label>
@@ -65,8 +65,8 @@ export function renderProfileTab() {
               <div class="text-sm font-bold">🌡 ${tr('sickModeToggle')}</div>
               <p class="text-xs text-[var(--muted-foreground)] mt-0.5">${tr('sickModeToggleDesc')}</p>
             </div>
-            <button data-action="toggle-sick" role="switch" aria-checked="${p.sickMode ? 'true' : 'false'}" aria-label="${tr('sickModeToggle')}" class="w-12 h-7 rounded-full p-0.5 transition cursor-pointer shrink-0 ${p.sickMode ? 'bg-[#d97706]' : 'bg-[var(--border)]'}">
-              <div class="w-6 h-6 rounded-full bg-white shadow transition-transform ${p.sickMode ? 'translate-x-5' : 'translate-x-0'}"></div>
+            <button data-action="toggle-sick" role="switch" aria-checked="${p.sickMode ? 'true' : 'false'}" aria-label="${tr('sickModeToggle')}" class="tap-expand w-12 h-7 rounded-full p-0.5 transition cursor-pointer shrink-0 ${p.sickMode ? 'bg-[#d97706]' : 'bg-[var(--secondary)] border border-[var(--border-dashed)]'}">
+              <div class="w-5 h-5 rounded-full bg-white shadow transition-transform ${p.sickMode ? 'translate-x-5' : 'translate-x-0.5'}"></div>
             </button>
           </div>
         ` : ''}

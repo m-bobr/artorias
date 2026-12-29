@@ -23,11 +23,11 @@ export function renderWaterCharacterSvg(ml = 0, mlUnit = 'мл', maxMl = 2100, d
 
   const tickDefs = [
     { f: 1.0, y: 33, ry: 23, rh: 20, x2: 124, fs: scaleMax >= 1000 ? 9 : 9.5, baseW: 1.6, baseFill: 'var(--foreground)', baseFw: 700, showUnit: true },
-    { f: 0.8, y: 57, ry: 47, rh: 20, x2: 122, fs: 9.5, baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600 },
-    { f: 0.6, y: 81, ry: 71, rh: 20, x2: 123, fs: 9.5, baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600 },
-    { f: 0.4, y: 105, ry: 95, rh: 20, x2: 121, fs: 9.5, baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600 },
-    { f: 0.2, y: 129, ry: 119, rh: 16, x2: 120, fs: 9.5, baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600 },
-    { f: 0.1, y: 141, ry: 135, rh: 16, x2: 118, fs: 9, baseW: 1.2, baseFill: '#9a9aa3', baseFw: 600 }
+    { f: 0.8, y: 57, ry: 47, rh: 20, x2: 122, fs: 9.5, baseW: 1.4, baseFill: 'var(--muted-foreground)', baseFw: 600 },
+    { f: 0.6, y: 81, ry: 71, rh: 20, x2: 123, fs: 9.5, baseW: 1.4, baseFill: 'var(--muted-foreground)', baseFw: 600 },
+    { f: 0.4, y: 105, ry: 95, rh: 20, x2: 121, fs: 9.5, baseW: 1.4, baseFill: 'var(--muted-foreground)', baseFw: 600 },
+    { f: 0.2, y: 129, ry: 119, rh: 16, x2: 120, fs: 9.5, baseW: 1.4, baseFill: 'var(--muted-foreground)', baseFw: 600 },
+    { f: 0.1, y: 141, ry: 135, rh: 16, x2: 118, fs: 9, baseW: 1.2, baseFill: 'var(--muted-foreground)', baseFw: 600 }
   ];
   const ticks = tickDefs.map(td => {
     const tv = Math.max(1, Math.round(scaleMax * td.f));
@@ -118,8 +118,8 @@ export function renderWaterCharacterSvg(ml = 0, mlUnit = 'мл', maxMl = 2100, d
       const actCol = isOverflow ? '#ef4444' : '#38bdf8';
       return `<g class="cup-tick cursor-pointer" data-action="qa-water-tick" data-target-ml="${t.v}">
         <rect x="105" y="${t.ry}" width="76" height="${t.rh}" fill="transparent"/>
-        <line x1="${106 + Math.round(t.f * 6)}" y1="${t.y}" x2="${t.x2}" y2="${t.y}" stroke="${act ? actCol : '#9a9aa3'}" stroke-width="${act ? 2 : t.baseW}" stroke-linecap="round"/>
-        <text x="128" y="${t.y + 3}" fill="${act ? actCol : t.baseFill}" font-size="${t.fs}" font-weight="${act ? 700 : t.baseFw}" font-variant-numeric="tabular-nums">${t.lbl}</text>
+        <line x1="${106 + Math.round(t.f * 6)}" y1="${t.y}" x2="${t.x2}" y2="${t.y}" stroke="${act ? actCol : 'var(--muted-foreground)'}" stroke-width="${act ? 2 : t.baseW}" stroke-linecap="round"/>
+        <text x="128" y="${t.y + 3}" fill="${act ? (isOverflow ? '#ef4444' : 'var(--foreground)') : t.baseFill}" font-size="${t.fs}" font-weight="${act ? 700 : t.baseFw}" font-variant-numeric="tabular-nums">${t.lbl}</text>
       </g>`;
     }).join('')}
   </svg>`;
@@ -193,11 +193,11 @@ export function renderDiuresisCharacterSvg(ml = 0, colorOrObj = null, isAlert = 
 
   const tickDefs = [
     { f: 1.0, y: 34, x2: 131, fs: scaleMax >= 1000 ? 9 : 9.5, baseW: 1.6, baseFill: 'var(--foreground)', baseFw: 700, showUnit: true },
-    { f: 0.8, y: 52, x2: 129, fs: 9.5, baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600 },
-    { f: 0.6, y: 70, x2: 130, fs: 9.5, baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600 },
-    { f: 0.4, y: 88, x2: 129, fs: 9.5, baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600 },
-    { f: 0.2, y: 106, x2: 129, fs: 9.5, baseW: 1.4, baseFill: '#9a9aa3', baseFw: 600 },
-    { f: 0.1, y: 117, x2: 127, fs: 9, baseW: 1.2, baseFill: '#9a9aa3', baseFw: 600 }
+    { f: 0.8, y: 52, x2: 129, fs: 9.5, baseW: 1.4, baseFill: 'var(--muted-foreground)', baseFw: 600 },
+    { f: 0.6, y: 70, x2: 130, fs: 9.5, baseW: 1.4, baseFill: 'var(--muted-foreground)', baseFw: 600 },
+    { f: 0.4, y: 88, x2: 129, fs: 9.5, baseW: 1.4, baseFill: 'var(--muted-foreground)', baseFw: 600 },
+    { f: 0.2, y: 106, x2: 129, fs: 9.5, baseW: 1.4, baseFill: 'var(--muted-foreground)', baseFw: 600 },
+    { f: 0.1, y: 117, x2: 127, fs: 9, baseW: 1.2, baseFill: 'var(--muted-foreground)', baseFw: 600 }
   ];
   const ticks = tickDefs.map(td => {
     const tv = Math.max(1, Math.round(scaleMax * td.f));
@@ -253,8 +253,8 @@ export function renderDiuresisCharacterSvg(ml = 0, colorOrObj = null, isAlert = 
       const actCol = isOverflow ? '#ef4444' : '#9c97d1';
       return `<g class="cup-tick cursor-pointer" data-action="qa-diuresis-tick" data-target-ml="${t.v}">
         <rect x="114" y="${t.y - 10}" width="76" height="18" fill="transparent"/>
-        <line x1="119" y1="${t.y}" x2="${t.x2}" y2="${t.y}" stroke="${act ? actCol : '#9a9aa3'}" stroke-width="${act ? 2 : t.baseW}" stroke-linecap="round"/>
-        <text x="135" y="${t.y + 3}" fill="${act ? actCol : t.baseFill}" font-size="${t.fs}" font-weight="${act ? 700 : t.baseFw}" font-variant-numeric="tabular-nums">${t.lbl}</text>
+        <line x1="119" y1="${t.y}" x2="${t.x2}" y2="${t.y}" stroke="${act ? actCol : 'var(--muted-foreground)'}" stroke-width="${act ? 2 : t.baseW}" stroke-linecap="round"/>
+        <text x="135" y="${t.y + 3}" fill="${act ? (isOverflow ? '#ef4444' : 'var(--foreground)') : t.baseFill}" font-size="${t.fs}" font-weight="${act ? 700 : t.baseFw}" font-variant-numeric="tabular-nums">${t.lbl}</text>
       </g>`;
     }).join('')}
   </svg>`;
@@ -357,11 +357,11 @@ export function renderStoolCharacterSvg(count = 0, bristolType = 4, colorHex = '
       <path d="M68 20 C73 28 84 36 92 44 C99 51 101 59 98 66 C108 71 112 80 109 89 C118 95 122 106 120 118 C118 131 103 138 68 138 C33 138 18 131 16 118 C14 106 18 95 27 89 C24 80 28 71 38 66 C35 59 38 50 48 44 C56 39 63 32 68 20 Z" stroke="#e2e8f0" stroke-opacity="0.62" stroke-width="2.1" stroke-linejoin="round"/>
       ${faceHtml}
     </g>
-    <line x1="130" y1="22" x2="130" y2="138" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
+    <line x1="130" y1="22" x2="130" y2="138" stroke="var(--foreground)" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
     ${ticks.map(t => {
       const act = c > 0 && t.v === clamped;
-      const stroke = act ? (isAlert ? '#ef4444' : '#fbbf24') : '#9a9aa3';
-      const fill = act ? (isAlert ? '#fca5a5' : '#fbbf24') : '#9a9aa3';
+      const stroke = act ? (isAlert ? '#ef4444' : '#fbbf24') : 'var(--muted-foreground)';
+      const fill = act ? (isAlert ? '#ef4444' : 'var(--foreground)') : 'var(--muted-foreground)';
       return `<g>
         <line x1="126" y1="${t.y}" x2="${act ? 139 : 137}" y2="${t.y}" stroke="${stroke}" stroke-width="${act ? 2 : 1.4}" stroke-linecap="round"/>
         <text x="142" y="${t.y + 3}" fill="${fill}" font-size="9.5" font-weight="${act ? 700 : 600}" font-variant-numeric="tabular-nums">${t.lbl}</text>
@@ -475,13 +475,13 @@ export function renderTempCharacterSvg(tempC = null) {
       <path d="M45 108 C43 113 43 120 46 125" stroke="#ffffff" stroke-opacity="0.30" stroke-width="2.2" stroke-linecap="round"/>
     </g>
     <g class="${shiverCls}">${faceHtml}</g>
-    <line x1="128" y1="20" x2="128" y2="100" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
+    <line x1="128" y1="20" x2="128" y2="100" stroke="var(--foreground)" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
     ${ticks.map(tk => {
       const act = !isEmpty && tk.v === closest && minD <= 0.45;
       return `<g class="temp-tick cursor-pointer" data-action="qa-temp-set" data-temp="${tk.v}">
         <rect x="122" y="${tk.y - 9}" width="52" height="18" fill="transparent"/>
-        <line x1="124" y1="${tk.y}" x2="${act ? 137 : 135}" y2="${tk.y}" stroke="${act ? color : '#9a9aa3'}" stroke-width="${act ? 1.9 : 1.4}" stroke-linecap="round"/>
-        <text x="139" y="${tk.y + 3}" fill="${act ? color : '#9a9aa3'}" font-size="${act ? 9.5 : 9}" font-weight="${act ? 700 : 600}" font-variant-numeric="tabular-nums">${tk.v.toFixed(1)}°</text>
+        <line x1="124" y1="${tk.y}" x2="${act ? 137 : 135}" y2="${tk.y}" stroke="${act ? color : 'var(--muted-foreground)'}" stroke-width="${act ? 1.9 : 1.4}" stroke-linecap="round"/>
+        <text x="139" y="${tk.y + 3}" fill="${act ? 'var(--foreground)' : 'var(--muted-foreground)'}" font-size="${act ? 9.5 : 9}" font-weight="${act ? 700 : 600}" font-variant-numeric="tabular-nums">${tk.v.toFixed(1)}°</text>
       </g>`;
     }).join('')}
   </svg>`;
@@ -587,13 +587,13 @@ export function renderBpCharacterSvg(sys = 120, dia = 80) {
       <line x1="78" y1="112" x2="96" y2="112" stroke="#18181c" stroke-opacity="0.65" stroke-width="1.4" stroke-linecap="round"/>
       <rect x="36" y="18" width="76" height="114" rx="18" fill="url(#v2bp-sheen)" stroke="#e2e8f0" stroke-opacity="0.65" stroke-width="2.1"/>
     </g>
-    <line x1="126" y1="28" x2="126" y2="118" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
+    <line x1="126" y1="28" x2="126" y2="118" stroke="var(--foreground)" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
     ${ticks.map(tk => {
       const act = !isEmpty && tk.sys === closest && minD <= 12;
       return `<g class="cursor-pointer" data-action="qa-bp-preset" data-sys="${tk.sys}" data-dia="${tk.dia}" data-pulse="${tk.p}">
         <rect x="120" y="${tk.y - 9}" width="62" height="18" fill="transparent"/>
-        <line x1="122" y1="${tk.y}" x2="${act ? 136 : 134}" y2="${tk.y}" stroke="${act ? color : '#9a9aa3'}" stroke-width="${act ? 1.9 : 1.4}" stroke-linecap="round"/>
-        <text x="138" y="${tk.y + 3}" fill="${act ? color : '#9a9aa3'}" font-size="${act ? 9.5 : 9}" font-weight="${act ? 700 : 600}" font-variant-numeric="tabular-nums">${tk.sys}/${tk.dia}</text>
+        <line x1="122" y1="${tk.y}" x2="${act ? 136 : 134}" y2="${tk.y}" stroke="${act ? color : 'var(--muted-foreground)'}" stroke-width="${act ? 1.9 : 1.4}" stroke-linecap="round"/>
+        <text x="138" y="${tk.y + 3}" fill="${act ? 'var(--foreground)' : 'var(--muted-foreground)'}" font-size="${act ? 9.5 : 9}" font-weight="${act ? 700 : 600}" font-variant-numeric="tabular-nums">${tk.sys}/${tk.dia}</text>
       </g>`;
     }).join('')}
   </svg>`;
@@ -698,13 +698,13 @@ export function renderWeightCharacterSvg(weightKg = 70, targetKg = 70, kgUnit = 
       <path d="M113 62 C116 70 116 84 113 92" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.6" stroke-linecap="round" fill="none"/>
       <rect x="24" y="20" width="100" height="108" rx="22" fill="url(#v2wt-sheen)" stroke="#e2e8f0" stroke-opacity="0.65" stroke-width="2.1"/>
     </g>
-    <line x1="136" y1="28" x2="136" y2="120" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
+    <line x1="136" y1="28" x2="136" y2="120" stroke="var(--foreground)" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
     ${ticks.map(tk => {
       const act = !isEmpty && tk.v === closest && minD <= 8;
       return `<g class="cursor-pointer" data-action="qa-weight-set" data-weight="${tk.v}">
         <rect x="130" y="${tk.y - 9}" width="54" height="18" fill="transparent"/>
-        <line x1="132" y1="${tk.y}" x2="${act ? 146 : 144}" y2="${tk.y}" stroke="${act ? color : '#9a9aa3'}" stroke-width="${act ? 1.9 : 1.4}" stroke-linecap="round"/>
-        <text x="148" y="${tk.y + 3}" fill="${act ? color : '#9a9aa3'}" font-size="${act ? 9.5 : 9}" font-weight="${act ? 700 : 600}" font-variant-numeric="tabular-nums">${tk.v} ${kgUnit}</text>
+        <line x1="132" y1="${tk.y}" x2="${act ? 146 : 144}" y2="${tk.y}" stroke="${act ? color : 'var(--muted-foreground)'}" stroke-width="${act ? 1.9 : 1.4}" stroke-linecap="round"/>
+        <text x="148" y="${tk.y + 3}" fill="${act ? 'var(--foreground)' : 'var(--muted-foreground)'}" font-size="${act ? 9.5 : 9}" font-weight="${act ? 700 : 600}" font-variant-numeric="tabular-nums">${tk.v} ${kgUnit}</text>
       </g>`;
     }).join('')}
   </svg>`;
@@ -799,13 +799,13 @@ export function renderSpo2CharacterSvg(spo2 = 98) {
       </g>` : ''}
       <path d="M 34 24 A 14 14 0 0 1 48 10 H 88 A 14 14 0 0 1 102 24 V 116 A 34 26 0 0 1 34 116 Z" fill="url(#v2sp-sheen)" stroke="#e2e8f0" stroke-opacity="0.65" stroke-width="2.1"/>
     </g>
-    <line x1="130" y1="28" x2="130" y2="118" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
+    <line x1="130" y1="28" x2="130" y2="118" stroke="var(--foreground)" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
     ${ticks.map(tk => {
       const act = !isEmpty && tk.v === closest && minD <= 3;
       return `<g class="cursor-pointer" data-action="qa-spo2-preset" data-val="${tk.v}">
         <rect x="124" y="${tk.y - 9}" width="54" height="18" fill="transparent"/>
-        <line x1="126" y1="${tk.y}" x2="${act ? 140 : 138}" y2="${tk.y}" stroke="${act ? color : '#9a9aa3'}" stroke-width="${act ? 1.9 : 1.4}" stroke-linecap="round"/>
-        <text x="142" y="${tk.y + 3}" fill="${act ? color : '#9a9aa3'}" font-size="${act ? 9.5 : 9}" font-weight="${act ? 700 : 600}" font-variant-numeric="tabular-nums">${tk.v}%</text>
+        <line x1="126" y1="${tk.y}" x2="${act ? 140 : 138}" y2="${tk.y}" stroke="${act ? color : 'var(--muted-foreground)'}" stroke-width="${act ? 1.9 : 1.4}" stroke-linecap="round"/>
+        <text x="142" y="${tk.y + 3}" fill="${act ? 'var(--foreground)' : 'var(--muted-foreground)'}" font-size="${act ? 9.5 : 9}" font-weight="${act ? 700 : 600}" font-variant-numeric="tabular-nums">${tk.v}%</text>
       </g>`;
     }).join('')}
   </svg>`;
@@ -950,14 +950,15 @@ export function renderFoodCharacterSvg(kcal = 450, protein = 26, carbs = 50, fib
       ${faceHtml}
       <circle cx="72" cy="80" r="58" fill="url(#v2f-sheen)" stroke="${isOver ? '#ef4444' : '#e2e8f0'}" stroke-opacity="${isEmpty ? 0.55 : isOver ? 0.92 : 0.68}" stroke-width="${isOver ? 2.8 : 2.2}"/>
     </g>
-    <line x1="138" y1="26" x2="138" y2="130" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
+    <line x1="138" y1="26" x2="138" y2="130" stroke="var(--foreground)" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
     ${ticks.map(tk => {
       const act = !isEmpty && tk.v === closest && minD <= Math.max(25, Math.round(lim * 0.11));
-      const stroke = act ? color : tk.v === topTickVal ? '#ef4444' : '#9a9aa3';
+      const stroke = act ? color : tk.v === topTickVal ? '#ef4444' : 'var(--muted-foreground)';
+      const fill = act ? 'var(--foreground)' : tk.v === topTickVal ? '#ef4444' : 'var(--muted-foreground)';
       return `<g class="cursor-pointer" data-action="qa-food-kcal" data-kcal="${tk.v}">
         <rect x="132" y="${tk.y - 9}" width="52" height="18" fill="transparent"/>
         <line x1="134" y1="${tk.y}" x2="${act ? 148 : 146}" y2="${tk.y}" stroke="${stroke}" stroke-width="${act ? 1.9 : 1.4}" stroke-linecap="round"/>
-        <text x="149" y="${tk.y + 3}" fill="${stroke}" font-size="${act ? 9.5 : 9}" font-weight="${act || tk.v === topTickVal ? 700 : 600}" font-variant-numeric="tabular-nums">${tk.v}</text>
+        <text x="149" y="${tk.y + 3}" fill="${fill}" font-size="${act ? 9.5 : 9}" font-weight="${act || tk.v === topTickVal ? 700 : 600}" font-variant-numeric="tabular-nums">${tk.v}</text>
       </g>`;
     }).join('')}
   </svg>`;
@@ -1086,13 +1087,13 @@ export function renderMoodCharacterSvg(selectedLevel = null, todayColors = [], l
         <ellipse cx="68" cy="56" rx="37" ry="34" fill="url(#v2m-sheen)" stroke="#e2e8f0" stroke-opacity="0.72" stroke-width="2.3"/>
       </g>
     </g>
-    <line x1="128" y1="34" x2="128" y2="114" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
+    <line x1="128" y1="34" x2="128" y2="114" stroke="var(--foreground)" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
     ${ticks.map(tk => {
       const act = sel !== null && tk.v === sel;
       return `<g class="cursor-pointer" data-action="qa-mood-level" data-level="${tk.v}">
         <rect x="122" y="${tk.y - 8}" width="54" height="17" fill="transparent"/>
-        <line x1="124" y1="${tk.y}" x2="${act ? 138 : 136}" y2="${tk.y}" stroke="${act ? selCol : '#9a9aa3'}" stroke-width="${act ? 1.9 : 1.4}" stroke-linecap="round"/>
-        <text x="141" y="${tk.y + 3.5}" fill="${act ? selCol : '#9a9aa3'}" font-size="${act ? 10 : 9.5}" font-weight="${act ? 700 : 600}" font-variant-numeric="tabular-nums">${tk.v}</text>
+        <line x1="124" y1="${tk.y}" x2="${act ? 138 : 136}" y2="${tk.y}" stroke="${act ? selCol : 'var(--muted-foreground)'}" stroke-width="${act ? 1.9 : 1.4}" stroke-linecap="round"/>
+        <text x="141" y="${tk.y + 3.5}" fill="${act ? 'var(--foreground)' : 'var(--muted-foreground)'}" font-size="${act ? 10 : 9.5}" font-weight="${act ? 700 : 600}" font-variant-numeric="tabular-nums">${tk.v}</text>
       </g>`;
     }).join('')}
   </svg>`;

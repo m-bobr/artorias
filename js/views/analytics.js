@@ -89,25 +89,26 @@ export function renderAnalyticsTab() {
     const isActiveA = metaA && metaA.cat === cat.id;
     const isActiveB = metaB && metaB.cat === cat.id;
     const ringCls = isActiveA
-      ? 'ring-2 ring-white/75'
-      : (isActiveB ? 'ring-2 ring-[var(--ed-lavender)]/80' : '');
+      ? 'ring-2 ring-[var(--foreground)] ring-offset-1 ring-offset-[var(--background)]'
+      : (isActiveB ? 'ring-2 ring-[var(--focus-ring)]' : '');
+    const pressedAttr = `aria-pressed="${(isActiveA || isActiveB) ? 'true' : 'false'}"`;
 
     if (cat.id === 'diuresis') {
       return `
-        <button data-action="analytics-pick-cat" data-cat="${cat.id}" class="rounded-full pl-3.5 pr-1.5 py-1.5 flex items-center justify-between gap-1.5 text-xs font-bold cursor-pointer transition hover:opacity-90 ${ringCls}" style="background:var(--ed-lavender);color:#1c1c1e">
+        <button data-action="analytics-pick-cat" data-cat="${cat.id}" ${pressedAttr} class="min-h-[44px] rounded-full pl-3.5 pr-1.5 py-1.5 flex items-center justify-between gap-1.5 text-xs font-bold cursor-pointer transition hover:opacity-90 ${ringCls}" style="background:var(--ed-lavender);color:#1c1c1e">
           <span class="truncate">${tr('cat_' + cat.id)}</span>
           <span class="w-8 h-8 rounded-full bg-white text-[#1c1c1e] inline-flex items-center justify-center font-extrabold tabular-nums shrink-0">${cnt}</span>
         </button>`;
     }
     if (cat.id === 'food') {
       return `
-        <button data-action="analytics-pick-cat" data-cat="${cat.id}" class="rounded-full pl-3.5 pr-1.5 py-1.5 flex items-center justify-between gap-1.5 text-xs font-bold cursor-pointer transition hover:opacity-90 ${ringCls}" style="background:var(--ed-matcha);color:#1c1c1e">
+        <button data-action="analytics-pick-cat" data-cat="${cat.id}" ${pressedAttr} class="min-h-[44px] rounded-full pl-3.5 pr-1.5 py-1.5 flex items-center justify-between gap-1.5 text-xs font-bold cursor-pointer transition hover:opacity-90 ${ringCls}" style="background:var(--ed-matcha);color:#1c1c1e">
           <span class="truncate">${tr('cat_' + cat.id)}</span>
           <span class="w-8 h-8 rounded-full bg-white text-[#1c1c1e] inline-flex items-center justify-center font-extrabold tabular-nums shrink-0">${cnt}</span>
         </button>`;
     }
     return `
-      <button data-action="analytics-pick-cat" data-cat="${cat.id}" class="rounded-full pl-3.5 pr-1.5 py-1.5 flex items-center justify-between gap-1.5 text-xs font-bold bg-[var(--card)] border border-[var(--border)] cursor-pointer transition hover:opacity-90 ${ringCls}">
+      <button data-action="analytics-pick-cat" data-cat="${cat.id}" ${pressedAttr} class="min-h-[44px] rounded-full pl-3.5 pr-1.5 py-1.5 flex items-center justify-between gap-1.5 text-xs font-bold bg-[var(--card)] border border-[var(--border)] cursor-pointer transition hover:opacity-90 ${ringCls}">
         <span class="flex items-center gap-1.5 min-w-0">
           <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${cat.color}"></span>
           <span class="truncate">${tr('cat_' + cat.id)}</span>
@@ -128,7 +129,7 @@ export function renderAnalyticsTab() {
       <!-- Period Pill Switcher -->
       <div class="flex items-center justify-center gap-2">
         ${[7, 14, 30].map(d => `
-          <button data-action="set-analytics-days" data-days="${d}" class="min-h-[40px] px-5 py-2 rounded-full text-xs font-bold cursor-pointer transition ${
+          <button data-action="set-analytics-days" data-days="${d}" aria-pressed="${ui.analyticsDays === d ? 'true' : 'false'}" class="min-h-[40px] px-5 py-2 rounded-full text-xs font-bold cursor-pointer transition ${
             ui.analyticsDays === d ? '' : 'bg-[var(--card)] text-[var(--muted-foreground)]'
           }" style="${ui.analyticsDays === d ? 'background:var(--ed-matcha);color:#1c1c1e' : ''}">${tr('period' + d)}</button>
         `).join('')}
@@ -138,7 +139,7 @@ export function renderAnalyticsTab() {
       <div class="pt-1 pb-2">
         <div class="grid grid-cols-7 gap-2 items-end h-56">
           ${capsuleDays.map(c => `
-            <button data-action="open-day-tab" data-date="${c.ds}" class="flex flex-col items-center gap-2 h-full cursor-pointer group" title="${c.ds}: ${c.count} (${c.catCount}/${allowedCatIds.size})">
+            <button data-action="open-day-tab" data-date="${c.ds}" aria-label="${c.ds}: ${c.count} (${c.catCount}/${allowedCatIds.size})" class="flex flex-col items-center gap-2 h-full cursor-pointer group" title="${c.ds}: ${c.count} (${c.catCount}/${allowedCatIds.size})">
               <div class="flex-1 w-full max-w-[38px] rounded-full bg-[var(--card)] p-0.5 flex flex-col justify-end overflow-hidden transition group-hover:scale-[1.03]">
                 ${c.sMat > 0 ? `<div class="w-full ${c.sLav === 0 && c.sChar === 0 ? 'rounded-full' : 'rounded-t-full'} hatch-matcha" style="height:${c.sMat}%"></div>` : ''}
                 ${c.sLav > 0 ? `<div class="w-full ${c.sMat === 0 && c.sChar === 0 ? 'rounded-full' : (c.sMat === 0 ? 'rounded-t-full' : (c.sChar === 0 ? 'rounded-b-full' : ''))} hatch-lavender" style="height:${c.sLav}%"></div>` : ''}
@@ -146,7 +147,7 @@ export function renderAnalyticsTab() {
               </div>
               <span class="text-[11px] font-bold text-[var(--muted-foreground)] uppercase">${c.wk}</span>
               <span class="w-8 h-8 rounded-full inline-flex items-center justify-center text-xs font-bold tabular-nums ${
-                c.isToday ? 'text-white border border-white/15' : 'bg-[var(--card)]'
+                c.isToday ? 'text-white border border-[var(--border)]' : 'bg-[var(--card)]'
               }" style="${c.isToday ? 'background:var(--ed-charcoal)' : ''}">${c.dayNum}</span>
             </button>
           `).join('')}
@@ -156,15 +157,15 @@ export function renderAnalyticsTab() {
       <!-- Dual-Metric Correlation Chart -->
       <div class="ed-card p-5 bg-[var(--card)] space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-          <label class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-full bg-[var(--background)]">
+          <label class="flex items-center justify-between gap-2 min-w-0 min-h-[42px] px-3.5 py-2 rounded-full bg-[var(--background)]">
             <span class="flex items-center gap-1.5 font-semibold shrink-0"><span class="w-3 h-1 rounded-full inline-block" style="background:${metaA.color}"></span>${tr('metricA')}</span>
-            <select data-action="set-metric-a" class="bg-transparent font-bold cursor-pointer">
+            <select data-action="set-metric-a" class="bg-transparent font-bold cursor-pointer min-w-0 flex-1 text-right truncate">
               ${METRICS.map(m => `<option class="bg-[var(--card)] text-[var(--foreground)]" value="${m.id}" ${m.id === metaA.id ? 'selected' : ''}>${store.state.lang === 'uk' ? m.uk : m.en}</option>`).join('')}
             </select>
           </label>
-          <label class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-full bg-[var(--background)]">
+          <label class="flex items-center justify-between gap-2 min-w-0 min-h-[42px] px-3.5 py-2 rounded-full bg-[var(--background)]">
             <span class="flex items-center gap-1.5 font-semibold shrink-0"><span class="w-3 h-1 rounded-full inline-block" style="background:${metaB.color}"></span>${tr('metricB')}</span>
-            <select data-action="set-metric-b" class="bg-transparent font-bold cursor-pointer">
+            <select data-action="set-metric-b" class="bg-transparent font-bold cursor-pointer min-w-0 flex-1 text-right truncate">
               ${METRICS.map(m => `<option class="bg-[var(--card)] text-[var(--foreground)]" value="${m.id}" ${m.id === metaB.id ? 'selected' : ''}>${store.state.lang === 'uk' ? m.uk : m.en}</option>`).join('')}
             </select>
           </label>
@@ -201,7 +202,7 @@ export function renderAnalyticsTab() {
                 <span class="text-[var(--muted-foreground)]">14–30d</span>
               </button>
             ` : ''}
-            <button data-action="export-csv" class="w-full min-h-[44px] px-4 py-3 rounded-full text-white flex items-center justify-center gap-2 text-xs font-bold hover:opacity-90 cursor-pointer transition border border-white/10" style="background:var(--ed-charcoal)">
+            <button data-action="export-csv" class="w-full min-h-[44px] px-4 py-3 rounded-full text-white flex items-center justify-center gap-2 text-xs font-bold hover:opacity-90 cursor-pointer transition border border-[var(--border)]" style="background:var(--ed-charcoal)">
               ${ICO.download}<span>${tr('exportCsvBtn')}</span>
             </button>
           </div>

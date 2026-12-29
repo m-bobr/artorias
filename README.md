@@ -43,7 +43,7 @@ artorias-v1.2/
 ├── index.html                  # Легка оболонка (34 рядки)
 ├── manifest.webmanifest        # Конфігурація PWA
 ├── pwa.js                      # Реєстрація SW та банер встановлення
-├── sw.js                       # Офлайн-кеш (artorias-pwa-v1.3.4-modular)
+├── sw.js                       # Офлайн-кеш (Service Worker)
 ├── css/
 │   ├── tokens.css              # Теми (Light/Dark), токени, базові стилі
 │   ├── layout.css              # Safe-area, 2↔3-col сітка, print-стилі
@@ -65,15 +65,22 @@ artorias-v1.2/
 │   │   ├── header.js           # Хедер, нижній док, банери, крапки
 │   │   ├── timeline.js         # Елемент таймлайну та картка дня
 │   │   ├── forms.js            # Спільні форми, модалка +, сторінка віджета
+│   │   ├── v2-characters.js    # Персонажі й візуалізації v2
+│   │   ├── v32-physics.js      # Фізика води/діурезу
 │   │   └── modals.js           # Тости, версії, рецепти, PDF-звіти
 │   ├── views/
 │   │   ├── dashboard.js        # Дашборд + drag/drop, resize, toggle
 │   │   ├── day.js              # Вкладка «День»
 │   │   ├── calendar.js         # День / Тиждень / Місяць / Рік (з числами)
 │   │   ├── analytics.js        # Вкладка «Аналітика»
-│   │   └── profile.js          # Профіль, Налаштування, Sharing, Бекапи
+│   │   ├── profile.js          # Профіль, Sharing
+│   │   ├── settings.js         # Налаштування, теми, бекапи
+│   │   ├── advanced-settings.js # Розширені налаштування віджетів
+│   │   └── achievements.js     # Серії та досягнення
 │   └── actions/
 │       └── controller.js       # Роутинг, події, експорт CSV/JSON
+├── android/                    # Нативна оболонка Android (WebView + AssetLoader)
+├── .github/workflows/          # CI збірка APK (build-apk.yml)
 ├── icons/                      # PWA іконки (SVG, PNG, maskable, Apple Touch)
 ├── vendor/tailwindcss.min.js   # Локальний Tailwind (працює офлайн)
 └── dist/

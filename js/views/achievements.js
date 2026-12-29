@@ -24,7 +24,7 @@ export function renderAchievementsTab() {
       <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
         <button data-action="close-achievements" aria-label="${uk ? 'Назад' : 'Back'}" class="justify-self-start w-10 h-10 rounded-full bg-[var(--card)] border border-[var(--border)] inline-flex items-center justify-center hover:opacity-80 cursor-pointer shrink-0">${ICO.chevL}</button>
         <h2 class="inline-flex items-center gap-2 text-lg sm:text-xl font-extrabold tracking-tight text-center">
-          <span class="inline-flex items-center" style="color:#f59e0b">${ICO.trophy}</span>
+          <span class="inline-flex items-center" style="color:var(--warning-text)">${ICO.trophy}</span>
           <span>${tr('achievementsTitle')}</span>
         </h2>
         <div></div>
@@ -32,7 +32,7 @@ export function renderAchievementsTab() {
 
       <section class="ed-card bg-[var(--card)] border border-[var(--border)] p-5 sm:p-6 space-y-5">
         <div class="flex flex-col items-center text-center gap-2">
-          <div class="w-16 h-16 rounded-full inline-flex items-center justify-center" style="background:${hasStreak ? 'rgba(249,115,22,0.16)' : 'var(--background)'};color:${hasStreak ? '#f97316' : 'var(--muted-foreground)'}">
+          <div class="w-16 h-16 rounded-full inline-flex items-center justify-center" style="background:${hasStreak ? 'rgba(249,115,22,0.16)' : 'var(--background)'};color:${hasStreak ? 'var(--streak-text)' : 'var(--muted-foreground)'}">
             <span class="scale-[1.75] inline-flex">${ICO.flame}</span>
           </div>
           <div class="text-4xl sm:text-5xl font-extrabold tracking-tight tabular-nums leading-none mt-1">${streak.current}</div>
@@ -55,7 +55,7 @@ export function renderAchievementsTab() {
       </section>
 
       <section class="ed-card bg-[var(--card)] border border-[var(--border)] border-dashed p-6 sm:p-8 text-center space-y-2.5">
-        <div class="w-12 h-12 mx-auto rounded-full inline-flex items-center justify-center" style="background:var(--ed-lav-soft);color:var(--ed-lavender)">
+        <div class="w-12 h-12 mx-auto rounded-full inline-flex items-center justify-center" style="background:var(--ed-lav-soft);color:var(--focus-ring)">
           <span class="scale-125 inline-flex">${ICO.trophy}</span>
         </div>
         <h3 class="text-base sm:text-lg font-extrabold tracking-tight">${tr('achievementsSoonTitle')}</h3>

@@ -1,17 +1,106 @@
 // Data queries, statistics, smart alerts, correlations & time-series
 import { DIURESIS_COLORS } from './constants.js';
 import { addDays, todayStr, parseDate, classifyBristol } from './clinical.js';
-import { store, ui, getActiveCategories } from './state.js';
+import { store, ui, getActiveCategories, getStateRevision } from './state.js';
+
+const DIURESIS_ALERT_COLOR_IDS = new Set(DIURESIS_COLORS.filter(c => c.alert).map(c => c.id));
+const EMPTY_LIST = [];
+
+let _cache = null;
+
+export function invalidateAnalyticsCache() {
+  _cache = null;
+}
+
+function getGuestShareKey(sh) {
+  if (!sh) return '';
+  return `${sh.days || ''}|${Array.isArray(sh.categories) ? sh.categories.join(',') : ''}|${sh.hideNotes ? 1 : 0}`;
+}
+
+function getProfileGoalKey() {
+  const p = store.state.profile || {};
+  return `${p.waterGoal || 2100}|${p.kcalGoal || 2000}|${p.sickMode ? 1 : 0}`;
+}
+
+function ensureIndex() {
+  const entries = store.state.entries || EMPTY_LIST;
+  const rev = getStateRevision();
+  const activeVersion = store.state.activeVersion;
+  const sh = ui.guestShare;
+  const guestShareKey = getGuestShareKey(sh);
+  const td = todayStr();
+
+  if (
+    _cache &&
+    _cache.entriesRef === entries &&
+    _cache.entriesLen === entries.length &&
+    _cache.rev === rev &&
+    _cache.activeVersion === activeVersion &&
+    _cache.guestShareRef === sh &&
+    _cache.guestShareKey === guestShareKey &&
+    _cache.today === td
+  ) {
+    return _cache;
+  }
+
+  const activeCatSet = new Set(getActiveCategories().map(c => c.id));
+  const guestCatSet = sh ? new Set(sh.categories || EMPTY_LIST) : null;
+  const cutoff = sh && sh.days ? addDays(td, -(sh.days - 1)) : '0000-01-01';
+
+  const visible = [];
+  const byDate = new Map();
+  const weightRaw = [];
+
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    if (!e || !activeCatSet.has(e.category)) continue;
+    if (guestCatSet && (!guestCatSet.has(e.category) || e.date < cutoff)) continue;
+    const vIdx = visible.length;
+    visible.push(e);
+    const ds = e.date;
+    let bucket = byDate.get(ds);
+    if (!bucket) {
+      bucket = [];
+      byDate.set(ds, bucket);
+    }
+    bucket.push(e);
+    if (e.category === 'weight' && Number(e.weightKg) > 0) {
+      weightRaw.push({ e, idx: vIdx });
+    }
+  }
+
+  _cache = {
+    entriesRef: entries,
+    entriesLen: entries.length,
+    rev,
+    activeVersion,
+    guestShareRef: sh,
+    guestShareKey,
+    today: td,
+    visible,
+    byDate,
+    sortedDates: new Set(),
+    weightRaw,
+    sortedWeights: null,
+    profileKey: '',
+    dayStats: new Map(),
+    emptyDayStats: null,
+    streak: null
+  };
+  return _cache;
+}
 
 export function getSortedWeightEntries() {
-  return getVisibleEntries()
-    .map((e, idx) => ({ e, idx }))
-    .filter(x => x.e.category === 'weight' && Number(x.e.weightKg) > 0)
+  const idx = ensureIndex();
+  if (idx.sortedWeights !== null) return idx.sortedWeights;
+  idx.sortedWeights = idx.weightRaw
+    .slice()
     .sort((a, b) => {
       const cmp = `${a.e.date}T${a.e.time || '00:00'}`.localeCompare(`${b.e.date}T${b.e.time || '00:00'}`);
       return cmp !== 0 ? cmp : a.idx - b.idx;
     })
     .map(x => x.e);
+  return idx.sortedWeights;
 }
 
 export function getPrevWeightEntry(dateStr, timeStr, excludeId = null) {
@@ -30,100 +119,186 @@ export function getPrevWeightEntry(dateStr, timeStr, excludeId = null) {
 }
 
 export function getVisibleEntries() {
-  const activeCatIds = getActiveCategories().map(c => c.id);
-  let list = store.state.entries.filter(e => activeCatIds.includes(e.category));
-  if (ui.guestShare) {
-    const sh = ui.guestShare;
-    const cutoff = sh.days ? addDays(todayStr(), -(sh.days - 1)) : '0000-01-01';
-    list = list.filter(e => sh.categories.includes(e.category) && e.date >= cutoff);
-  }
-  return list;
+  return ensureIndex().visible;
 }
 
 export function getDayEntries(dateStr) {
-  return getVisibleEntries()
-    .filter(e => e.date === dateStr)
-    .sort((a, b) => (a.time || '00:00').localeCompare(b.time || '00:00'));
+  const idx = ensureIndex();
+  const bucket = idx.byDate.get(dateStr);
+  if (!bucket) return EMPTY_LIST;
+  if (!idx.sortedDates.has(dateStr)) {
+    bucket.sort((a, b) => (a.time || '00:00').localeCompare(b.time || '00:00'));
+    idx.sortedDates.add(dateStr);
+  }
+  return bucket;
+}
+
+function buildEmptyDayStats() {
+  const p = store.state.profile || {};
+  return {
+    list: EMPTY_LIST,
+    byCat: { food: [], water: [], diuresis: [], temp: [], bp: [], spo2: [], stool: [], weight: [], mood: [] },
+    kcal: 0, protein: 0, fat: 0, carbs: 0, fiber: 0,
+    kcalGoal: p.kcalGoal || 2000,
+    waterRaw: 0, waterEff: 0,
+    waterGoal: (p.waterGoal || 2100) + (p.sickMode ? 400 : 0),
+    caffeine: 0,
+    diuresisTotal: 0, diuresisCount: 0, diuresisAlert: false, fluidBalance: null, diuresisPct: null,
+    minTemp: null, maxTemp: null, avgTemp: null, hasFever: false,
+    avgSys: null, avgDia: null, avgPulse: null, avgBpMorn: null, avgBpEve: null, maxBpAlert: false,
+    minSpo2: null, maxSpo2: null, avgSpo2: null, spo2Alert: false,
+    stoolCount: 0, avgBristol: null, lastBristol: null, stoolAlert: false,
+    lastWeight: null, avgWeight: null,
+    avgMoodP: null, avgMoodE: null,
+    dots: {}
+  };
 }
 
 export function getDayStats(dateStr) {
+  const idx = ensureIndex();
+  const pKey = getProfileGoalKey();
+  if (idx.profileKey !== pKey) {
+    idx.profileKey = pKey;
+    idx.dayStats.clear();
+    idx.emptyDayStats = null;
+  }
+
+  const cached = idx.dayStats.get(dateStr);
+  if (cached) return cached;
+
   const list = getDayEntries(dateStr);
+  if (list.length === 0) {
+    if (!idx.emptyDayStats) idx.emptyDayStats = buildEmptyDayStats();
+    return idx.emptyDayStats;
+  }
+
   const byCat = { food: [], water: [], diuresis: [], temp: [], bp: [], spo2: [], stool: [], weight: [], mood: [] };
-  list.forEach(e => { if (byCat[e.category]) byCat[e.category].push(e); });
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i];
+    if (byCat[e.category]) byCat[e.category].push(e);
+  }
 
-  const kcal = byCat.food.reduce((s, e) => s + (Number(e.kcal) || 0), 0);
-  const protein = Math.round(byCat.food.reduce((s, e) => s + (Number(e.protein) || 0), 0) * 10) / 10;
-  const fat = Math.round(byCat.food.reduce((s, e) => s + (Number(e.fat) || 0), 0) * 10) / 10;
-  const carbs = Math.round(byCat.food.reduce((s, e) => s + (Number(e.carbs) || 0), 0) * 10) / 10;
-  const fiber = Math.round(byCat.food.reduce((s, e) => s + (Number(e.fiber) || 0), 0) * 10) / 10;
+  let kcal = 0, proteinSum = 0, fatSum = 0, carbsSum = 0, fiberSum = 0;
+  for (let i = 0; i < byCat.food.length; i++) {
+    const e = byCat.food[i];
+    kcal += Number(e.kcal) || 0;
+    proteinSum += Number(e.protein) || 0;
+    fatSum += Number(e.fat) || 0;
+    carbsSum += Number(e.carbs) || 0;
+    fiberSum += Number(e.fiber) || 0;
+  }
+  const protein = Math.round(proteinSum * 10) / 10;
+  const fat = Math.round(fatSum * 10) / 10;
+  const carbs = Math.round(carbsSum * 10) / 10;
+  const fiber = Math.round(fiberSum * 10) / 10;
 
-  const waterRaw = byCat.water.reduce((s, e) => s + (Number(e.ml) || 0), 0);
-  const waterEff = Math.round(byCat.water.reduce((s, e) => s + (Number(e.effectiveMl ?? e.ml) || 0), 0));
-  const caffeine = Math.round(byCat.water.reduce((s, e) => s + (Number(e.caffeineMg) || 0), 0));
+  let waterRaw = 0, waterEffSum = 0, cafSum = 0;
+  for (let i = 0; i < byCat.water.length; i++) {
+    const e = byCat.water[i];
+    waterRaw += Number(e.ml) || 0;
+    waterEffSum += Number(e.effectiveMl ?? e.ml) || 0;
+    cafSum += Number(e.caffeineMg) || 0;
+  }
+  const waterEff = Math.round(waterEffSum);
+  const caffeine = Math.round(cafSum);
 
-  const diuresisTotal = byCat.diuresis.reduce((s, e) => s + (Number(e.ml) || 0), 0);
+  let diuresisTotal = 0;
+  let diuresisEntryAlert = false;
   const diuresisCount = byCat.diuresis.length;
-  const diuresisAlert = byCat.diuresis.some(e => {
-    const col = DIURESIS_COLORS.find(c => c.id === e.diuresisColor);
-    return (col && col.alert) || (e.diuresisTags || []).includes('discomfort');
-  }) || (diuresisCount > 0 && (diuresisTotal > 3000 || (waterRaw >= 1200 && diuresisTotal < 400)));
-  const fluidBalance = (byCat.water.length || byCat.diuresis.length) ? (waterRaw - diuresisTotal) : null;
+  for (let i = 0; i < diuresisCount; i++) {
+    const e = byCat.diuresis[i];
+    diuresisTotal += Number(e.ml) || 0;
+    if (!diuresisEntryAlert && (DIURESIS_ALERT_COLOR_IDS.has(e.diuresisColor) || (e.diuresisTags || []).includes('discomfort'))) {
+      diuresisEntryAlert = true;
+    }
+  }
+  const diuresisAlert = diuresisEntryAlert || (diuresisCount > 0 && (diuresisTotal > 3000 || (waterRaw >= 1200 && diuresisTotal < 400)));
+  const fluidBalance = (byCat.water.length || diuresisCount) ? (waterRaw - diuresisTotal) : null;
   const diuresisPct = waterRaw > 0 && diuresisTotal > 0 ? Math.round((diuresisTotal / waterRaw) * 100) : null;
 
-  const temps = byCat.temp.map(e => Number(e.tempC)).filter(n => !isNaN(n));
-  const minTemp = temps.length ? Math.min(...temps) : null;
-  const maxTemp = temps.length ? Math.max(...temps) : null;
-  const avgTemp = temps.length ? Math.round((temps.reduce((a, b) => a + b, 0) / temps.length) * 10) / 10 : null;
+  let tempSum = 0, tempCount = 0, minTemp = null, maxTemp = null;
+  for (let i = 0; i < byCat.temp.length; i++) {
+    const n = Number(byCat.temp[i].tempC);
+    if (!isNaN(n)) {
+      tempSum += n;
+      tempCount++;
+      if (minTemp === null || n < minTemp) minTemp = n;
+      if (maxTemp === null || n > maxTemp) maxTemp = n;
+    }
+  }
+  const avgTemp = tempCount ? Math.round((tempSum / tempCount) * 10) / 10 : null;
   const hasFever = maxTemp !== null && maxTemp >= 37.3;
 
   const waterGoal = (store.state.profile.waterGoal || 2100) + ((hasFever || store.state.profile.sickMode) ? 400 : 0);
   const kcalGoal = store.state.profile.kcalGoal || 2000;
 
   const bps = byCat.bp;
-  const avgSys = bps.length ? Math.round(bps.reduce((s, e) => s + Number(e.sys), 0) / bps.length) : null;
-  const avgDia = bps.length ? Math.round(bps.reduce((s, e) => s + Number(e.dia), 0) / bps.length) : null;
-  const pulses = bps.map(e => Number(e.pulse)).filter(n => !isNaN(n) && n > 0);
-  const avgPulse = pulses.length ? Math.round(pulses.reduce((a, b) => a + b, 0) / pulses.length) : null;
-  const maxBpAlert = bps.some(e => Number(e.sys) >= 140 || Number(e.dia) >= 90);
+  let sysSum = 0, diaSum = 0, pulseSum = 0, pulseCount = 0, maxBpAlert = false;
+  let mornSys = 0, mornDia = 0, mornCount = 0;
+  let eveSys = 0, eveDia = 0, eveCount = 0;
+  for (let i = 0; i < bps.length; i++) {
+    const e = bps[i];
+    const sys = Number(e.sys), dia = Number(e.dia), pulse = Number(e.pulse);
+    sysSum += sys;
+    diaSum += dia;
+    if (!isNaN(pulse) && pulse > 0) { pulseSum += pulse; pulseCount++; }
+    if (sys >= 140 || dia >= 90) maxBpAlert = true;
+    if ((e.time || '12:00') < '14:00') { mornSys += sys; mornDia += dia; mornCount++; }
+    else { eveSys += sys; eveDia += dia; eveCount++; }
+  }
+  const avgSys = bps.length ? Math.round(sysSum / bps.length) : null;
+  const avgDia = bps.length ? Math.round(diaSum / bps.length) : null;
+  const avgPulse = pulseCount ? Math.round(pulseSum / pulseCount) : null;
+  const avgBpMorn = mornCount ? { sys: Math.round(mornSys / mornCount), dia: Math.round(mornDia / mornCount) } : null;
+  const avgBpEve = eveCount ? { sys: Math.round(eveSys / eveCount), dia: Math.round(eveDia / eveCount) } : null;
 
-  // Morning (<14:00) & Evening (>=14:00) BP averages
-  const bpMorn = bps.filter(e => (e.time || '12:00') < '14:00');
-  const bpEve = bps.filter(e => (e.time || '12:00') >= '14:00');
-  const avgBpMorn = bpMorn.length ? {
-    sys: Math.round(bpMorn.reduce((s, e) => s + Number(e.sys), 0) / bpMorn.length),
-    dia: Math.round(bpMorn.reduce((s, e) => s + Number(e.dia), 0) / bpMorn.length)
-  } : null;
-  const avgBpEve = bpEve.length ? {
-    sys: Math.round(bpEve.reduce((s, e) => s + Number(e.sys), 0) / bpEve.length),
-    dia: Math.round(bpEve.reduce((s, e) => s + Number(e.dia), 0) / bpEve.length)
-  } : null;
+  let moodPSum = 0, moodESum = 0;
+  for (let i = 0; i < byCat.mood.length; i++) {
+    moodPSum += Number(byCat.mood[i].moodPleasant || 5);
+    moodESum += Number(byCat.mood[i].moodEnergy || 5);
+  }
+  const avgMoodP = byCat.mood.length ? Math.round((moodPSum / byCat.mood.length) * 10) / 10 : null;
+  const avgMoodE = byCat.mood.length ? Math.round((moodESum / byCat.mood.length) * 10) / 10 : null;
 
-  const avgMoodP = byCat.mood.length
-    ? Math.round(byCat.mood.reduce((s, e) => s + Number(e.moodPleasant || 5), 0) / byCat.mood.length * 10) / 10
-    : null;
-  const avgMoodE = byCat.mood.length
-    ? Math.round(byCat.mood.reduce((s, e) => s + Number(e.moodEnergy || 5), 0) / byCat.mood.length * 10) / 10
-    : null;
-
-  const spo2Vals = byCat.spo2.map(e => Number(e.spo2)).filter(n => !isNaN(n) && n > 0);
-  const minSpo2 = spo2Vals.length ? Math.min(...spo2Vals) : null;
-  const maxSpo2 = spo2Vals.length ? Math.max(...spo2Vals) : null;
-  const avgSpo2 = spo2Vals.length ? Math.round(spo2Vals.reduce((a, b) => a + b, 0) / spo2Vals.length) : null;
+  let spo2Sum = 0, spo2Count = 0, minSpo2 = null, maxSpo2 = null;
+  for (let i = 0; i < byCat.spo2.length; i++) {
+    const n = Number(byCat.spo2[i].spo2);
+    if (!isNaN(n) && n > 0) {
+      spo2Sum += n;
+      spo2Count++;
+      if (minSpo2 === null || n < minSpo2) minSpo2 = n;
+      if (maxSpo2 === null || n > maxSpo2) maxSpo2 = n;
+    }
+  }
+  const avgSpo2 = spo2Count ? Math.round(spo2Sum / spo2Count) : null;
   const spo2Alert = minSpo2 !== null && minSpo2 < 95;
 
   const stoolCount = byCat.stool.length;
-  const stoolTypes = byCat.stool.map(e => Number(e.bristol)).filter(n => n >= 1 && n <= 7);
-  const avgBristol = stoolTypes.length ? Math.round((stoolTypes.reduce((a, b) => a + b, 0) / stoolTypes.length) * 10) / 10 : null;
-  const lastBristol = stoolTypes.length ? stoolTypes[stoolTypes.length - 1] : null;
-  const stoolAlert = byCat.stool.some(e =>
-    classifyBristol(e.bristol).alert ||
-    (e.stoolTags || []).includes('blood') ||
-    (e.stoolTags || []).includes('pain')
-  );
+  let bristolSum = 0, bristolCount = 0, lastBristol = null, stoolAlert = false;
+  for (let i = 0; i < stoolCount; i++) {
+    const e = byCat.stool[i];
+    const n = Number(e.bristol);
+    if (n >= 1 && n <= 7) {
+      bristolSum += n;
+      bristolCount++;
+      lastBristol = n;
+    }
+    if (!stoolAlert && (classifyBristol(e.bristol).alert || (e.stoolTags || []).includes('blood') || (e.stoolTags || []).includes('pain'))) {
+      stoolAlert = true;
+    }
+  }
+  const avgBristol = bristolCount ? Math.round((bristolSum / bristolCount) * 10) / 10 : null;
 
-  const weightVals = byCat.weight.map(e => Number(e.weightKg)).filter(n => !isNaN(n) && n > 0);
-  const lastWeight = weightVals.length ? weightVals[weightVals.length - 1] : null;
-  const avgWeight = weightVals.length ? Math.round((weightVals.reduce((a, b) => a + b, 0) / weightVals.length) * 10) / 10 : null;
+  let weightSum = 0, weightCount = 0, lastWeight = null;
+  for (let i = 0; i < byCat.weight.length; i++) {
+    const n = Number(byCat.weight[i].weightKg);
+    if (!isNaN(n) && n > 0) {
+      weightSum += n;
+      weightCount++;
+      lastWeight = n;
+    }
+  }
+  const avgWeight = weightCount ? Math.round((weightSum / weightCount) * 10) / 10 : null;
 
   // Smart dots status per category
   const dots = {};
@@ -135,19 +310,19 @@ export function getDayStats(dateStr) {
     const ratio = waterEff / waterGoal;
     dots.water = { present: true, partial: ratio < 0.75, alert: false };
   }
-  if (byCat.diuresis.length) {
+  if (diuresisCount) {
     dots.diuresis = { present: true, partial: diuresisTotal < 800, alert: diuresisAlert };
   }
   if (byCat.temp.length) {
     dots.temp = { present: true, partial: false, alert: hasFever };
   }
-  if (byCat.bp.length) {
+  if (bps.length) {
     dots.bp = { present: true, partial: false, alert: maxBpAlert };
   }
   if (byCat.spo2.length) {
     dots.spo2 = { present: true, partial: false, alert: spo2Alert };
   }
-  if (byCat.stool.length) {
+  if (stoolCount) {
     dots.stool = { present: true, partial: false, alert: stoolAlert };
   }
   if (byCat.weight.length) {
@@ -157,7 +332,7 @@ export function getDayStats(dateStr) {
     dots.mood = { present: true, partial: avgMoodP !== null && avgMoodP < 4.5, alert: false };
   }
 
-  return {
+  const stats = {
     list, byCat, kcal, protein, fat, carbs, fiber, kcalGoal,
     waterRaw, waterEff, waterGoal, caffeine,
     diuresisTotal, diuresisCount, diuresisAlert, fluidBalance, diuresisPct,
@@ -168,6 +343,8 @@ export function getDayStats(dateStr) {
     lastWeight, avgWeight,
     avgMoodP, avgMoodE, dots
   };
+  idx.dayStats.set(dateStr, stats);
+  return stats;
 }
 
 export function hasCriticalVitals(st) {
@@ -270,7 +447,11 @@ export function computeInsights(days) {
   }
 
   // 3. Morning vs Evening BP over period
-  const allBp = getVisibleEntries().filter(e => e.category === 'bp' && e.date >= addDays(td, -(days - 1)));
+  const allBp = [];
+  for (let i = 0; i < dayStats.length; i++) {
+    const bps = dayStats[i].byCat.bp;
+    for (let j = 0; j < bps.length; j++) allBp.push(bps[j]);
+  }
   const morn = allBp.filter(e => (e.time || '12:00') < '14:00');
   const eve = allBp.filter(e => (e.time || '12:00') >= '14:00');
   if (morn.length && eve.length) {
@@ -363,9 +544,11 @@ export function computeInsights(days) {
 }
 
 export function getStreakStats() {
-  const td = todayStr();
+  const idx = ensureIndex();
+  if (idx.streak) return idx.streak;
+  const td = idx.today;
   const dateSet = new Set();
-  for (const e of getVisibleEntries()) {
+  for (const e of idx.visible) {
     if (e && typeof e.date === 'string' && e.date <= td) {
       dateSet.add(e.date);
     }
@@ -390,5 +573,6 @@ export function getStreakStats() {
     prev = ds;
   }
 
-  return { current, best, totalDays: dateSet.size, loggedToday };
+  idx.streak = { current, best, totalDays: dateSet.size, loggedToday };
+  return idx.streak;
 }

@@ -1,10 +1,22 @@
 /* Artorias v1.2 — Responsive Layout, Safe Areas & Print Styles */
-header.sticky { padding-top: env(safe-area-inset-top, 0px); }
-.ed-dock-wrap { padding-bottom: max(1rem, env(safe-area-inset-bottom, 1rem)); }
+header.sticky {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.ed-dock-wrap {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 1rem));
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0.75rem));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0.75rem));
+}
 .modal-footer-safe { padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
-#toast-root { top: calc(1rem + env(safe-area-inset-top, 0px)); }
+#toast-root {
+  top: calc(1rem + env(safe-area-inset-top, 0px));
+  right: max(1rem, env(safe-area-inset-right, 1rem));
+  max-width: calc(100vw - 2rem);
+}
 
-body.dash-lock { height: 100dvh; overflow: hidden; }
+body.dash-lock { height: 100dvh; overflow: hidden; overscroll-behavior: none; }
 
 /* Proportional Dashboard Grid — 2 cols on mobile, 3 cols on tablet & desktop */
 .dash-grid {
@@ -15,6 +27,7 @@ body.dash-lock { height: 100dvh; overflow: hidden; }
   gap: var(--gap);
   grid-auto-flow: dense;
   height: 100%;
+  min-width: 0;
   min-height: 0;
 }
 

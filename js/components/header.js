@@ -45,8 +45,8 @@ export function getAvailableTabs() {
 export function renderCriticalVitalsAlert(st) {
   if (!hasCriticalVitals(st)) return '';
   return `
-    <div role="alert" class="p-4 rounded-2xl border-2 border-[#dc2626] bg-[#dc2626]/12 text-[var(--foreground)] space-y-1">
-      <div class="flex items-center gap-2 text-xs font-extrabold text-[#dc2626]">
+    <div role="alert" class="p-4 rounded-2xl border-2 border-[var(--danger-text)] text-[var(--foreground)] space-y-1" style="background:var(--danger-soft)">
+      <div class="flex items-center gap-2 text-xs font-extrabold text-[var(--danger-text)]">
         <span aria-hidden="true">🚨</span>
         <span>${tr('criticalAlertTitle')}</span>
       </div>
@@ -81,7 +81,7 @@ export function renderHeader() {
     ` : ''}
 
     ${!isSubPageTab() ? `
-    <header class="sticky top-0 z-30 bg-[var(--background)]/92 backdrop-blur-md shrink-0">
+    <header class="sticky top-0 z-30 bg-[var(--header-bg)] backdrop-blur-md shrink-0">
       <div class="max-w-4xl mx-auto px-3 sm:px-4 md:px-6 h-14 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 shrink-0">
           ${!ui.guestShare ? `
@@ -104,7 +104,7 @@ export function renderHeader() {
 
         <div class="flex items-center gap-2 shrink-0">
           ${rank >= 4 && store.state.profile.sickMode && !ui.guestShare ? `
-            <button data-action="toggle-sick" class="h-10 px-3 rounded-full text-xs font-bold cursor-pointer" style="background:var(--ed-matcha);color:#1c1c1e">
+            <button data-action="toggle-sick" aria-pressed="true" class="h-10 px-3 rounded-full text-xs font-bold cursor-pointer" style="background:var(--ed-matcha);color:#1c1c1e">
               🌡 ${store.state.lang === 'uk' ? 'Хворію' : 'Sick'}
             </button>
           ` : ''}
@@ -116,7 +116,7 @@ export function renderHeader() {
     <!-- Floating Dark Pill Navigation Dock + Detached Circular + Button -->
     ${!ui.guestShareExpired ? `
       <div class="fixed bottom-0 inset-x-0 z-40 pointer-events-none flex justify-center items-center gap-2.5 ed-dock-wrap px-3">
-        <nav class="ed-dock pointer-events-auto rounded-full p-1.5 flex items-center gap-1" aria-label="Primary navigation">
+        <nav class="ed-dock pointer-events-auto rounded-full p-1.5 flex items-center gap-1" aria-label="${store.state.lang === 'uk' ? 'Основна навігація' : 'Primary navigation'}">
           ${tabs.map(t => {
             const active = ui.tab === t.id || (t.id === 'dashboard' && (ui.tab === 'widget' || ui.tab === 'achievements'));
             return `

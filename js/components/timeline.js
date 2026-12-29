@@ -315,20 +315,20 @@ export function renderTimelineItem(e, rank) {
   const canEdit = !ui.guestShare;
   const swipeReveal = canEdit ? `
       <div class="absolute inset-0 flex items-center justify-between px-4 pointer-events-none">
-        <div class="swipe-bg-delete flex items-center gap-1.5 text-red-400 font-bold text-xs opacity-0 transition-opacity duration-150">
+        <div class="swipe-bg-delete flex items-center gap-1.5 text-red-500 font-bold text-xs opacity-0 transition-opacity duration-150">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14"/></svg>
           <span>${tr('delete')}</span>
         </div>
-        <div class="swipe-bg-edit flex items-center gap-1.5 text-[#c5d882] font-bold text-xs opacity-0 transition-opacity duration-150">
+        <div class="swipe-bg-edit flex items-center gap-1.5 text-[var(--foreground)] font-bold text-xs opacity-0 transition-opacity duration-150">
           <span>${uk ? 'Редагувати' : 'Edit'}</span>
-          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+          <svg class="w-4 h-4 shrink-0" style="color:#7da632" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
         </div>
       </div>` : '';
 
   return `
     <div class="timeline-item-wrap relative overflow-hidden rounded-2xl transition-[max-height,opacity,margin] duration-200 ease-out" data-entry-id="${esc(e.id)}" data-entry-cat="${e.category}" style="max-height:160px">
       ${swipeReveal}
-      <div ${canEdit ? `data-action="open-entry-edit" data-id="${esc(e.id)}"` : ''} class="timeline-item-card relative z-10 p-2.5 sm:p-3 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2 transition-colors ${canEdit ? 'cursor-pointer hover:border-[var(--muted-foreground)]/40' : ''}" style="will-change:transform">
+      <div ${canEdit ? `data-action="open-entry-edit" data-id="${esc(e.id)}"` : ''} class="timeline-item-card relative z-10 p-2.5 sm:p-3 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2 transition-colors ${canEdit ? 'cursor-pointer hover:border-[#9a9aa3]/60' : ''}" style="will-change:transform">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="flex flex-col items-center shrink-0 w-9">
             <span class="w-2.5 h-2.5 rounded-full" style="background:${c.color}"></span>
@@ -344,7 +344,7 @@ export function renderTimelineItem(e, rank) {
           </div>
         </div>
         ${canEdit ? `
-          <button type="button" data-action="edit-entry" data-id="${esc(e.id)}" aria-label="${tr('editEntry')}" class="w-9 h-9 rounded-xl bg-[var(--card)] border border-[var(--border)] inline-flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--muted-foreground)]/40 text-sm shrink-0 transition-colors cursor-pointer" title="${tr('editEntry')}">✎</button>
+          <button type="button" data-action="edit-entry" data-id="${esc(e.id)}" aria-label="${tr('editEntry')}" class="w-9 h-9 rounded-xl bg-[var(--card)] border border-[var(--border)] inline-flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[#9a9aa3]/60 text-sm shrink-0 transition-colors cursor-pointer" title="${tr('editEntry')}">✎</button>
         ` : ''}
       </div>
     </div>

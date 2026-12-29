@@ -45,15 +45,15 @@ export function renderCalendarControls() {
 
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--card)]">
-          <button data-action="cal-prev" class="w-10 h-10 rounded-full bg-[var(--background)] inline-flex items-center justify-center hover:opacity-80 cursor-pointer" aria-label="Previous">${ICO.chevL}</button>
+          <button data-action="cal-prev" class="w-10 h-10 rounded-full bg-[var(--background)] inline-flex items-center justify-center hover:opacity-80 cursor-pointer" aria-label="${store.state.lang === 'uk' ? 'Попередній період' : 'Previous period'}">${ICO.chevL}</button>
           <span class="text-xs font-extrabold px-2.5 text-center tabular-nums">${periodLabel}</span>
-          <button data-action="cal-next" class="w-10 h-10 rounded-full bg-[var(--background)] inline-flex items-center justify-center hover:opacity-80 cursor-pointer" aria-label="Next">${ICO.chevR}</button>
+          <button data-action="cal-next" class="w-10 h-10 rounded-full bg-[var(--background)] inline-flex items-center justify-center hover:opacity-80 cursor-pointer" aria-label="${store.state.lang === 'uk' ? 'Наступний період' : 'Next period'}">${ICO.chevR}</button>
           <button data-action="cal-today" class="px-3.5 h-10 rounded-full bg-[var(--background)] text-xs font-bold hover:opacity-80 cursor-pointer">${tr('today')}</button>
         </div>
 
         <div class="flex items-center gap-1 p-1 rounded-full bg-[var(--card)] overflow-x-auto no-scrollbar">
           ${views.map(v => `
-            <button data-action="set-cal-view" data-view="${v.id}" class="min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition whitespace-nowrap ${ui.calView === v.id ? '' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}" style="${ui.calView === v.id ? 'background:var(--ed-matcha);color:#1c1c1e' : ''}">
+            <button data-action="set-cal-view" data-view="${v.id}" aria-pressed="${ui.calView === v.id ? 'true' : 'false'}" class="min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition whitespace-nowrap ${ui.calView === v.id ? '' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}" style="${ui.calView === v.id ? 'background:var(--ed-matcha);color:#1c1c1e' : ''}">
               ${v.label}
             </button>
           `).join('')}
@@ -62,13 +62,13 @@ export function renderCalendarControls() {
 
       <!-- Category Multi-Filter Bar -->
       <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-        <button data-action="filter-clear" class="min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-semibold border cursor-pointer whitespace-nowrap transition ${ui.activeFilters.length === 0 ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent' : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)]'}">
+        <button data-action="filter-clear" aria-pressed="${ui.activeFilters.length === 0 ? 'true' : 'false'}" class="min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-semibold border cursor-pointer whitespace-nowrap transition ${ui.activeFilters.length === 0 ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent' : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)]'}">
           ${tr('allCategories')}
         </button>
         ${allowedCats.map(c => {
           const on = ui.activeFilters.includes(c.id);
           return `
-            <button data-action="filter-toggle" data-cat="${c.id}" class="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-semibold border cursor-pointer whitespace-nowrap transition"
+            <button data-action="filter-toggle" data-cat="${c.id}" aria-pressed="${on ? 'true' : 'false'}" class="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-semibold border cursor-pointer whitespace-nowrap transition"
               style="${on ? `background:${c.bgSoft};border-color:${c.color};color:var(--foreground)` : 'background:var(--card);border-color:var(--border);color:var(--muted-foreground)'}">
               <span class="w-2 h-2 rounded-full" style="background:${c.color}"></span>
               <span>${tr('cat_' + c.id)}</span>
@@ -77,7 +77,7 @@ export function renderCalendarControls() {
         }).join('')}
         ${matchBadge}
         ${rank >= 2 ? `
-          <button data-action="toggle-legend" class="ml-auto w-10 h-10 rounded-full bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] shrink-0 cursor-pointer" title="${tr('smartLegendTitle')}" aria-label="${tr('smartLegendTitle')}">?</button>
+          <button data-action="toggle-legend" aria-expanded="${ui.showLegend ? 'true' : 'false'}" class="ml-auto w-10 h-10 rounded-full bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] shrink-0 cursor-pointer" title="${tr('smartLegendTitle')}" aria-label="${tr('smartLegendTitle')}">?</button>
         ` : ''}
       </div>
 
@@ -123,7 +123,7 @@ export function renderDaySummaryCard({
   const hasAlert = Object.values(st.dots).some(x => x && x.alert);
   const ringCls = isSelected
     ? 'ring-2 ring-[var(--ed-lavender)]'
-    : (isToday ? 'ring-1 ring-[var(--ed-charcoal)]/35' : '');
+    : (isToday ? 'ring-1 ring-[var(--muted-foreground)]' : '');
 
   const fadeCls = id === 'month-day-preview' ? 'animate-fade' : '';
   const padCls = compact ? 'p-3.5 sm:p-4 space-y-3' : 'p-5 space-y-4';
@@ -147,8 +147,8 @@ export function renderDaySummaryCard({
           <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${uk ? 'Оберіть інший день або додайте перший запис.' : 'Select another day or add your first entry.'}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2 pt-0.5">
-          ${!ui.guestShare ? `<button data-action="open-quick-add" data-date="${dateStr}" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition hover:opacity-90" style="background:var(--ed-matcha);color:#1c1c1e">+ ${tr('addEntry')}</button>` : ''}
-          ${interactive ? `<button data-action="select-date" data-date="${dateStr}" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-xs font-semibold cursor-pointer transition hover:opacity-85">${tr('dashOpenDay')}</button>` : ''}
+          ${!ui.guestShare ? `<button data-action="open-quick-add" data-date="${dateStr}" class="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-1.5 rounded-full text-xs font-bold cursor-pointer transition hover:opacity-90" style="background:var(--ed-matcha);color:#1c1c1e">+ ${tr('addEntry')}</button>` : ''}
+          ${interactive ? `<button data-action="select-date" data-date="${dateStr}" class="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-1.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-xs font-semibold cursor-pointer transition hover:opacity-85">${tr('dashOpenDay')}</button>` : ''}
         </div>
       </div>
     `;
@@ -198,15 +198,15 @@ export function renderDaySummaryCard({
     ? headerRightHtml
     : `<span class="relative w-10 h-10 rounded-full bg-white text-[#1c1c1e] inline-flex items-center justify-center shrink-0 shadow-xs">
           ${ICO.arrowUR}
-          ${hasAlert ? `<span aria-hidden="true" class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#ef4444] text-white text-[10px] font-black leading-none inline-flex items-center justify-center shadow">!</span>` : ''}
+          ${hasAlert ? `<span aria-hidden="true" class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#dc2626] text-white text-[10px] font-black leading-none inline-flex items-center justify-center shadow">!</span>` : ''}
         </span>`;
 
   const pillsHtml = pills.map(p => {
     if (interactivePills && p.cat) {
       const isOn = Array.isArray(activeFilters) && activeFilters.includes(p.cat);
-      return `<button type="button" data-action="day-pill-filter" data-cat="${p.cat}" class="summary-pill ${isOn ? 'bg-[#1c1c1e] text-white' : 'bg-white/60 hover:bg-white/85 text-[#1c1c1e]'} px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums cursor-pointer transition-all active:scale-95">${p.text}</button>`;
+      return `<button type="button" data-action="day-pill-filter" data-cat="${p.cat}" aria-pressed="${isOn ? 'true' : 'false'}" class="summary-pill ${isOn ? 'bg-[#1c1c1e] text-white' : 'bg-white/65 hover:bg-white/90 text-[#1c1c1e]'} min-h-[32px] px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums cursor-pointer transition-all active:scale-95">${p.text}</button>`;
     }
-    return `<span class="bg-white/60 text-[#1c1c1e] px-2.5 py-1 rounded-full text-xs font-bold tabular-nums">${p.text}</span>`;
+    return `<span class="bg-white/65 text-[#1c1c1e] px-2.5 py-1 rounded-full text-xs font-bold tabular-nums">${p.text}</span>`;
   }).join('');
 
   return `
@@ -269,12 +269,12 @@ export function renderMonthGrid() {
     const dayAria = `${day} ${tr('months')[m]} — ${statusDesc}`;
 
     cells += `
-      <button data-action="select-month-date" data-date="${ds}" style="${circleStyle}" aria-label="${esc(dayAria)}" ${isSel ? 'aria-pressed="true"' : ''}
+      <button data-action="select-month-date" data-date="${ds}" style="${circleStyle}" aria-label="${esc(dayAria)}" ${isSel ? 'aria-pressed="true"' : 'aria-pressed="false"'}
         class="relative aspect-square w-full min-h-[40px] max-w-[48px] mx-auto rounded-full flex flex-col items-center justify-center text-sm font-bold tabular-nums transition cursor-pointer hover:scale-105 active:scale-95 ${
           ui.activeFilters.length > 0 && !hasAnyFiltered ? 'opacity-25' : ''
-        } ${isSel ? 'ring-2 ring-[var(--foreground)]/50' : (isToday ? 'ring-2 ring-[var(--ed-charcoal)]/40' : '')}">
+        } ${isSel ? 'ring-2 ring-[var(--focus-ring)]' : (isToday ? 'ring-2 ring-[var(--muted-foreground)]' : '')}">
         <span>${day}</span>
-        ${hasAlert ? `<span aria-hidden="true" class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#ef4444] text-white text-[10px] font-black leading-none inline-flex items-center justify-center shadow">!</span>` : ''}
+        ${hasAlert ? `<span aria-hidden="true" class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#dc2626] text-white text-[10px] font-black leading-none inline-flex items-center justify-center shadow">!</span>` : ''}
       </button>
     `;
   }
@@ -368,28 +368,32 @@ export function renderYearView() {
         const matchCats = ui.activeFilters.filter(c => st.dots[c]?.present);
         if (matchCats.length > 0) {
           const firstCat = matchCats[0];
-          style = `background:${CAT_MAP[firstCat].color};color:${firstCat === 'mood' ? '#1c1c1e' : '#ffffff'};`;
-          cls = `font-bold${isSel ? ' ring-1 ring-[var(--foreground)]/60' : (isToday ? ' ring-1 ring-[var(--ed-lavender)]' : '')}`;
+          const fg = (firstCat === 'diuresis' || firstCat === 'stool') ? '#ffffff' : '#1c1c1e';
+          style = `background:${CAT_MAP[firstCat].color};color:${fg};`;
+          cls = `font-bold${isSel ? ' ring-1 ring-[var(--foreground)]' : (isToday ? ' ring-1 ring-[var(--focus-ring)]' : '')}`;
         } else {
           style = 'color:var(--muted-foreground);';
           cls = `font-medium opacity-25${isToday ? ' ring-1 ring-[var(--ed-lavender)]' : ''}`;
         }
       } else if (isSel || isToday) {
         style = 'background:var(--ed-lavender);color:#1c1c1e;';
-        cls = `font-extrabold${isSel ? ' ring-1 ring-[var(--foreground)]/50' : ''}`;
+        cls = `font-extrabold${isSel ? ' ring-1 ring-[var(--foreground)]' : ''}`;
       } else if (hasAlert) {
         style = 'background:var(--ed-charcoal);color:#ffffff;';
-        cls = 'font-extrabold ring-1 ring-[#ef4444]';
+        cls = 'font-extrabold ring-1 ring-[#dc2626]';
       } else if (hasEntries) {
         style = 'background:var(--ed-matcha);color:#1c1c1e;';
         cls = 'font-bold';
       }
-      const dayAria = `${day} ${tr('months')[m]} ${year}`;
-      mini += `<button data-action="jump-day" data-date="${ds}" aria-label="${esc(dayAria)}" ${isSel ? 'aria-pressed="true"' : ''} class="aspect-square w-full rounded-full flex items-center justify-center text-[10px] sm:text-[11px] leading-none tabular-nums cursor-pointer transition hover:opacity-85 ${cls}" style="${style}" title="${ds}">${day}</button>`;
+      const dayState = hasAlert
+        ? (store.state.lang === 'uk' ? 'попередження' : 'alert')
+        : (hasEntries ? (store.state.lang === 'uk' ? 'є записи' : 'logged') : (store.state.lang === 'uk' ? 'без записів' : 'no entries'));
+      const dayAria = `${day} ${tr('months')[m]} ${year} — ${dayState}`;
+      mini += `<button data-action="jump-day" data-date="${ds}" aria-label="${esc(dayAria)}" aria-pressed="${isSel ? 'true' : 'false'}" class="aspect-square w-full rounded-full flex items-center justify-center text-[10px] sm:text-[11px] leading-none tabular-nums cursor-pointer transition hover:opacity-85 ${cls}" style="${style}" title="${ds}">${day}</button>`;
     }
     monthsHtml += `
       <div class="ed-card p-3 bg-[var(--card)] border border-[var(--border)]">
-        <button data-action="jump-month" data-year="${year}" data-month="${m}" class="min-h-[32px] text-xs font-extrabold mb-1 hover:opacity-75 cursor-pointer">${tr('months')[m]}</button>
+        <button data-action="jump-month" data-year="${year}" data-month="${m}" class="min-h-[40px] px-1 -ml-1 text-xs font-extrabold mb-1 hover:opacity-75 cursor-pointer">${tr('months')[m]}</button>
         <div class="grid grid-cols-7 gap-0.5 mb-0.5">${weekdaysRow}</div>
         <div class="grid grid-cols-7 gap-0.5">${mini}</div>
       </div>

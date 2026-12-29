@@ -1,7 +1,7 @@
 // Artorias v2 — Shared glass-character entry forms, Add Entry screen, Widget screen & Quick Add modal
 import {
-  CAT_MAP, DRINK_TYPES, DIURESIS_COLORS, MEAL_SLOTS,
-  TEMP_METHODS, TEMP_SYMPTOMS, BP_CONTEXTS,
+  CAT_MAP, DRINK_TYPES, DIURESIS_COLORS,
+  TEMP_METHODS, TEMP_SYMPTOMS,
   BRISTOL_TYPES, STOOL_COLORS, STOOL_AMOUNTS, STOOL_TAGS,
   WEIGHT_MIN_KG, WEIGHT_MAX_KG,
   MOOD_TRIGGERS, MOOD_V2_THEMES, ANTIPYRETICS
@@ -10,10 +10,10 @@ import { ICO } from '../core/icons.js';
 import { tr } from '../core/i18n.js';
 import {
   esc, addDays, clampNum, moodLevelFromPleasant, moodFromCoords, moodColorFromCoords, normalizeDiuresisColor,
-  classifyBP, classifyTemp, classifySpo2, classifyBristol
+  classifyBP, classifySpo2, classifyBristol
 } from '../core/clinical.js';
 import { store, ui, versionRank, getActiveCategories, getEntrySettings } from '../core/state.js';
-import { getDayEntries, getDayStats, getPrevWeightEntry } from '../core/analytics.js';
+import { getDayEntries, getDayStats } from '../core/analytics.js';
 import { searchLocalFoods } from '../core/food-api.js';
 import {
   renderWaterCharacterSvg, renderDiuresisCharacterSvg, renderStoolCharacterSvg,
@@ -47,16 +47,6 @@ function getNotePlaceholder(cat, uk) {
   return tr('notePh');
 }
 
-function renderTimePill(uk) {
-  return `
-    <label class="space-y-1 min-w-0">
-      <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${tr('timeLabel')}</div>
-      <div class="h-[42px] px-3 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2">
-        <input id="qa-time" type="time" value="${esc(ui.qaTime)}" class="w-full bg-transparent text-xs sm:text-sm font-bold tabular-nums focus:outline-none" aria-label="${uk ? 'Час' : 'Time'}" />
-      </div>
-    </label>`;
-}
-
 function renderCategoryPillsBar(activeCat) {
   const activeSet = new Map(getActiveCategories().map(c => [c.id, c]));
   const ordered = CAT_SHORT_ORDER.filter(id => activeSet.has(id)).map(id => activeSet.get(id));
@@ -80,7 +70,7 @@ function renderCategoryPillsBar(activeCat) {
 }
 
 function renderCustomizeLink(cat, color) {
-  return `<button type="button" data-action="open-advanced-settings" data-cat="${cat}" class="inline-flex items-center gap-0.5 font-semibold cursor-pointer hover:underline shrink-0" style="color:${color}">${tr('customizeBtn')} ›</button>`;
+  return `<button type="button" data-action="open-advanced-settings" data-cat="${cat}" class="inline-flex items-center gap-0.5 font-semibold text-[var(--foreground)] cursor-pointer hover:underline shrink-0"><span style="color:${color}" aria-hidden="true">•</span>${tr('customizeBtn')} ›</button>`;
 }
 
 function isV32CompactFooterCat(cat) {
@@ -88,9 +78,9 @@ function isV32CompactFooterCat(cat) {
 }
 
 function renderGearCustomizePill(cat, color) {
-  return `<button type="button" data-action="open-advanced-settings" data-cat="${cat}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] text-[10.5px] font-bold hover:opacity-85 active:scale-95 transition-all shrink-0 cursor-pointer" style="color:${color}" aria-label="${tr('customizeBtn')}">
-    <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
-    ${tr('customizeBtn')}
+  return `<button type="button" data-action="open-advanced-settings" data-cat="${cat}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] text-[10.5px] font-bold text-[var(--foreground)] hover:opacity-85 active:scale-95 transition-all shrink-0 cursor-pointer" aria-label="${tr('customizeBtn')}">
+    <svg class="w-3 h-3 shrink-0" style="color:${color}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+    <span>${tr('customizeBtn')}</span>
   </button>`;
 }
 
@@ -134,7 +124,7 @@ function renderCompactTimeSaveBar(uk, isEdit, cancelAction = '') {
         <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 7v5l3 2"/></svg>
         <input id="qa-time" type="time" value="${esc(ui.qaTime)}" class="bg-transparent text-xs font-bold tabular-nums focus:outline-none w-[62px]" aria-label="${uk ? 'Час' : 'Time'}" />
       </label>
-      ${isEdit ? `<button type="button" data-action="delete-editing-entry" aria-label="${tr('delete')}" title="${tr('delete')}" class="w-11 h-11 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 hover:bg-red-500/25 inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors">${ICO.trash}</button>` : ''}
+      ${isEdit ? `<button type="button" data-action="delete-editing-entry" aria-label="${tr('delete')}" title="${tr('delete')}" class="w-11 h-11 rounded-full bg-red-500/15 border border-red-500/30 text-red-500 hover:bg-red-500/25 inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors">${ICO.trash}</button>` : ''}
       <button type="button" data-action="save-qa" class="flex-1 min-w-0 min-h-[44px] px-4 py-2 rounded-full text-sm font-extrabold hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer" style="background:var(--ed-matcha);color:#1c1c1e">${tr('save')}</button>
     </div>`;
 }
@@ -484,7 +474,7 @@ export function renderQaHeroStage(cat) {
           <div class="flex items-baseline gap-1 mt-0.5 flex-wrap">
             <span id="qa-food-hero-kcal" class="text-2xl font-extrabold tabular-nums tracking-tight leading-none" style="color:${isEmpty ? 'var(--muted-foreground)' : 'var(--foreground)'}">${isEmpty ? '—' : k}</span>
             <span class="text-xs font-bold text-[var(--muted-foreground)] leading-none">${tr('kcal')}</span>
-            ${savedK > 0 && addK > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums leading-none" style="background:rgba(184,204,114,0.22);color:#b8cc72">+${addK}</span>` : ''}
+            ${savedK > 0 && addK > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums leading-none" style="background:rgba(125,166,50,0.22);color:var(--foreground)">+${addK}</span>` : ''}
             <span id="qa-food-hero-macros" class="text-[10px] font-bold tabular-nums leading-none ml-1 truncate" style="color:${color}">${isEmpty ? `${tr('prot')} — · ${tr('carb')} — · ${uk ? 'Влк' : 'Fib'} —` : `${tr('prot')} ${p}${uk ? 'г' : 'g'} · ${tr('carb')} ${c}${uk ? 'г' : 'g'} · ${uk ? 'Влк' : 'Fib'} ${fib}${uk ? 'г' : 'g'}`}</span>
           </div>
         </div>
@@ -526,12 +516,12 @@ export function renderQaHeroStage(cat) {
               <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${color}"></span>
               <span>${isEmpty ? (uk ? 'Ще немає записів' : 'No entries yet') : (uk ? theme.uk : theme.en)}</span>
             </div>
-            <span class="text-[10px] font-extrabold tabular-nums shrink-0" style="color:${color}">${fillPct}% · ${Math.min(displayColors.length, 3)}/3</span>
+            <span class="text-[10px] font-extrabold tabular-nums shrink-0 text-[var(--foreground)]">${fillPct}% · ${Math.min(displayColors.length, 3)}/3</span>
           </div>
           <div class="flex items-baseline gap-1 mt-0.5 flex-wrap">
             <span class="text-2xl font-extrabold tabular-nums tracking-tight leading-none" style="color:${isEmpty ? 'var(--muted-foreground)' : 'var(--foreground)'}">${isEmpty ? '—' : displayLvl}</span>
             <span class="text-xs font-bold text-[var(--muted-foreground)] leading-none">/ 5</span>
-            <span class="text-[10.5px] font-bold leading-none ml-1 truncate" style="color:${color}">${isEmpty ? (uk ? 'Оберіть настрій нижче' : 'Pick mood below') : (uk ? theme.subUk : theme.subEn)}</span>
+            <span class="text-[10.5px] font-semibold leading-none ml-1 truncate text-[var(--muted-foreground)]">${isEmpty ? (uk ? 'Оберіть настрій нижче' : 'Pick mood below') : (uk ? theme.subUk : theme.subEn)}</span>
           </div>
         </div>
         ${renderGearCustomizePill('mood', '#b8cc72')}
@@ -544,7 +534,7 @@ export function renderQaHeroStage(cat) {
           <div class="flex items-center gap-1">
             ${displayColors.slice(-5).map(col => `<span class="w-2 h-2 rounded-full inline-block" style="background:${col}"></span>`).join('') || `<span>0 ${uk ? 'записів' : 'entries'}</span>`}
           </div>
-          <span class="font-bold truncate" style="color:${color}">${countText}</span>
+          <span class="font-bold truncate text-[var(--foreground)]">${countText}</span>
         </div>
         <div class="h-1.5 w-full rounded-full transition-all" style="background:${barBg}"></div>
       </div>`;
@@ -634,7 +624,7 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
               const on = normColor === c.id;
               return `<button type="button" data-action="qa-diuresis-color" data-color="${c.id}" class="inline-flex items-center gap-1 px-2 py-1 rounded-full border cursor-pointer transition-all active:scale-95 ${on ? 'font-bold' : ''}"
                 style="${on ? 'background:rgba(109,103,184,0.22);border-color:#6d67b8;color:var(--foreground)' : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">
-                <i class="w-2 h-2 rounded-full border border-white/20 shrink-0" style="background:${c.swatch}"></i>
+                <i class="w-2 h-2 rounded-full border shrink-0" style="background:${c.swatch};border-color:rgba(128,128,128,0.42)"></i>
                 <span>${uk ? c.uk : c.en}</span>
               </button>`;
             }).join('')}
@@ -675,7 +665,7 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
               const on = ui.stoolColor === c.id;
               return `<button type="button" data-action="qa-stool-color" data-color="${c.id}" class="inline-flex items-center gap-1 px-2 py-1 rounded-full border cursor-pointer transition-all active:scale-95"
                 style="${on ? (c.alert ? 'background:rgba(239,68,68,0.18);border-color:#ef4444;color:var(--foreground)' : 'background:rgba(217,119,6,0.22);border-color:#d97706;color:var(--foreground)') : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">
-                <i class="w-2 h-2 rounded-full shrink-0 border border-white/20" style="background:${c.swatch}"></i>
+                <i class="w-2 h-2 rounded-full shrink-0 border" style="background:${c.swatch};border-color:rgba(128,128,128,0.42)"></i>
                 <span>${uk ? c.uk : c.en}</span>
               </button>`;
             }).join('')}
@@ -1085,14 +1075,14 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
             radial-gradient(circle at 0% 100%, rgba(190,24,93,0.30), transparent 58%),
             radial-gradient(circle at 100% 100%, rgba(2,132,199,0.34), transparent 58%),
             var(--background);">
-          <div class="absolute inset-y-0 left-1/2 -translate-x-1/2 border-l border-dashed border-white/15 pointer-events-none"></div>
-          <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t border-dashed border-white/15 pointer-events-none"></div>
-          <span class="absolute top-1 left-1/2 -translate-x-1/2 text-[9.5px] font-medium text-white/75 pointer-events-none whitespace-nowrap">${tr('moodHighE')}</span>
-          <span class="absolute bottom-1 left-1/2 -translate-x-1/2 text-[9.5px] font-medium text-white/75 pointer-events-none whitespace-nowrap">${tr('moodLowE')}</span>
-          <span class="absolute left-2 top-1/2 -translate-y-1/2 text-[9.5px] font-medium text-white/75 pointer-events-none">${tr('moodUnpl')}</span>
-          <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[9.5px] font-medium text-white/75 pointer-events-none">${tr('moodPl')}</span>
+          <div class="absolute inset-y-0 left-1/2 -translate-x-1/2 border-l border-dashed pointer-events-none" style="border-color:var(--border)"></div>
+          <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t border-dashed pointer-events-none" style="border-color:var(--border)"></div>
+          <span class="absolute top-1 left-1/2 -translate-x-1/2 text-[9.5px] font-semibold text-[var(--foreground)] pointer-events-none whitespace-nowrap" style="opacity:0.85">${tr('moodHighE')}</span>
+          <span class="absolute bottom-1 left-1/2 -translate-x-1/2 text-[9.5px] font-semibold text-[var(--foreground)] pointer-events-none whitespace-nowrap" style="opacity:0.85">${tr('moodLowE')}</span>
+          <span class="absolute left-2 top-1/2 -translate-y-1/2 text-[9.5px] font-semibold text-[var(--foreground)] pointer-events-none" style="opacity:0.85">${tr('moodUnpl')}</span>
+          <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[9.5px] font-semibold text-[var(--foreground)] pointer-events-none" style="opacity:0.85">${tr('moodPl')}</span>
           <div id="mood-2d-dot" class="absolute w-5 h-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-lg pointer-events-none transition-[transform,opacity] duration-75"
-            style="left:${dotX.toFixed(1)}%;top:${dotY.toFixed(1)}%;background:${touchColor};opacity:${hasCoords ? '1' : '0'}"></div>
+            style="left:${dotX.toFixed(1)}%;top:${dotY.toFixed(1)}%;background:${touchColor};opacity:${hasCoords ? '1' : '0'};box-shadow:0 0 0 1px rgba(0,0,0,0.22),0 4px 10px rgba(0,0,0,0.3)"></div>
         </div>
 
         <div class="space-y-1 shrink-0">
@@ -1179,7 +1169,7 @@ export function renderWidgetScreenInner() {
       </div>
       ${compactFooter
         ? `<div class="shrink-0 pt-1">${renderCompactTimeSaveBar(uk, isEdit, 'cancel-widget-edit')}</div>`
-        : `<div class="shrink-0 flex flex-col gap-2 pt-2 border-t border-[var(--border)]/60">
+        : `<div class="shrink-0 flex flex-col gap-2 pt-2 border-t border-[var(--border)]">
             <input id="qa-note" type="text" value="${esc(ui.qaNote)}" placeholder="${getNotePlaceholder(cat, uk)}" class="w-full h-[42px] px-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-xs focus:outline-none" />
             <div class="flex items-center gap-2">
               ${isEdit ? `<button type="button" data-action="cancel-widget-edit" class="min-h-[44px] px-4 py-2 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs font-semibold cursor-pointer">${tr('cancel')}</button>` : ''}
@@ -1217,7 +1207,7 @@ export function renderAddScreenInner() {
       </div>
       ${compactFooter
         ? `<div class="shrink-0 pt-1">${renderCompactTimeSaveBar(uk, isEdit, 'close-add-screen')}</div>`
-        : `<div class="shrink-0 flex flex-col gap-2 pt-2 border-t border-[var(--border)]/60">
+        : `<div class="shrink-0 flex flex-col gap-2 pt-2 border-t border-[var(--border)]">
             <input id="qa-note" type="text" value="${esc(ui.qaNote)}" placeholder="${getNotePlaceholder(cat, uk)}" class="w-full h-[42px] px-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] text-xs focus:outline-none" />
             <div class="flex items-center gap-2">
               ${isEdit ? `<button type="button" data-action="close-add-screen" class="min-h-[44px] px-4 py-2 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs font-semibold cursor-pointer">${tr('cancel')}</button>` : ''}

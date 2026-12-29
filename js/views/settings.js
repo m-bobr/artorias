@@ -29,7 +29,7 @@ export function renderSettingsTab() {
             <div class="text-sm font-bold">${store.state.lang === 'uk' ? 'Тема' : 'Theme'}</div>
             <div class="text-xs text-[var(--muted-foreground)]">${isDarkActive() ? (store.state.lang === 'uk' ? 'Темна' : 'Dark') : (store.state.lang === 'uk' ? 'Світла' : 'Light')}</div>
           </div>
-          <button data-action="toggle-theme" aria-label="Toggle theme" class="min-h-[40px] px-4 py-1.5 rounded-full inline-flex items-center gap-2 text-xs font-bold cursor-pointer transition hover:opacity-85" style="background:var(--ed-lav-soft);color:var(--foreground)">
+          <button data-action="toggle-theme" aria-pressed="${isDarkActive() ? 'true' : 'false'}" aria-label="${store.state.lang === 'uk' ? 'Перемкнути тему' : 'Toggle theme'}" class="min-h-[40px] px-4 py-1.5 rounded-full inline-flex items-center gap-2 text-xs font-bold cursor-pointer transition hover:opacity-85" style="background:var(--ed-lav-soft);color:var(--foreground)">
             ${isDarkActive() ? ICO.sun : ICO.moon}
             <span>${isDarkActive() ? (store.state.lang === 'uk' ? 'Темна' : 'Dark') : (store.state.lang === 'uk' ? 'Світла' : 'Light')}</span>
           </button>
@@ -40,7 +40,7 @@ export function renderSettingsTab() {
             <div class="text-sm font-bold">${store.state.lang === 'uk' ? 'Мова' : 'Language'}</div>
             <div class="text-xs text-[var(--muted-foreground)]">${store.state.lang === 'uk' ? 'Українська' : 'English'}</div>
           </div>
-          <button data-action="toggle-lang" aria-label="Toggle language" class="min-h-[40px] p-1 rounded-full bg-[var(--background)] border border-[var(--border)] inline-flex items-center gap-1 text-xs font-bold cursor-pointer transition hover:opacity-90">
+          <button data-action="toggle-lang" aria-label="${store.state.lang === 'uk' ? 'Змінити мову' : 'Toggle language'}" class="min-h-[40px] p-1 rounded-full bg-[var(--background)] border border-[var(--border)] inline-flex items-center gap-1 text-xs font-bold cursor-pointer transition hover:opacity-90">
             <span style="${store.state.lang === 'uk' ? 'background:var(--ed-matcha);color:#1c1c1e;border-radius:999px;padding:4px 10px;' : 'padding:4px 10px;color:var(--muted-foreground);'}">UK</span>
             <span style="${store.state.lang === 'en' ? 'background:var(--ed-matcha);color:#1c1c1e;border-radius:999px;padding:4px 10px;' : 'padding:4px 10px;color:var(--muted-foreground);'}">EN</span>
           </button>
@@ -88,7 +88,7 @@ export function renderSettingsTab() {
           <p class="text-xs text-[var(--muted-foreground)] mt-0.5">${tr('sharingDesc')}</p>
         </div>
 
-        <div class="p-3 rounded-2xl bg-[var(--background)] border border-[#d97706]/40 text-xs leading-relaxed text-[var(--foreground)]">
+        <div class="p-3 rounded-2xl bg-[var(--background)] border border-[var(--warning-border)] text-xs leading-relaxed text-[var(--foreground)]">
           ⚠️ ${tr('sharePrivacyWarning')}
         </div>
 
@@ -98,7 +98,7 @@ export function renderSettingsTab() {
             { id: 'coach',  title: tr('presetCoach'),  desc: tr('presetCoachDesc') },
             { id: 'family', title: tr('presetFamily'), desc: tr('presetFamilyDesc') }
           ].map(pr => `
-            <button data-action="select-share-preset" data-preset="${pr.id}" class="p-3 rounded-2xl border text-left cursor-pointer transition ${ui.sharePreset === pr.id ? 'border-[var(--ed-lavender)] ring-1 ring-[var(--ed-lavender)]' : 'border-[var(--border)] bg-[var(--background)]'}" style="${ui.sharePreset === pr.id ? 'background:var(--ed-lav-soft)' : ''}">
+            <button data-action="select-share-preset" data-preset="${pr.id}" aria-pressed="${ui.sharePreset === pr.id ? 'true' : 'false'}" class="min-h-[44px] p-3 rounded-2xl border text-left cursor-pointer transition ${ui.sharePreset === pr.id ? 'border-[var(--ed-lavender)] ring-1 ring-[var(--focus-ring)]' : 'border-[var(--border)] bg-[var(--background)]'}" style="${ui.sharePreset === pr.id ? 'background:var(--ed-lav-soft)' : ''}">
               <div class="font-bold">${pr.title}</div>
               <div class="text-[var(--muted-foreground)] mt-0.5">${pr.desc}</div>
             </button>
@@ -107,7 +107,7 @@ export function renderSettingsTab() {
 
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2">
-            <span class="text-[var(--muted-foreground)]">${tr('expiryLabel')}:</span>
+            <label for="share-expiry" class="text-[var(--muted-foreground)]">${tr('expiryLabel')}:</label>
             <select id="share-expiry" class="min-h-[40px] px-3 py-1.5 rounded-full bg-[var(--background)] border border-[var(--border)] font-semibold">
               <option class="bg-[var(--card)] text-[var(--foreground)]" value="24h" ${ui.shareExpiry === '24h' ? 'selected' : ''}>${tr('exp24h')}</option>
               <option class="bg-[var(--card)] text-[var(--foreground)]" value="7d" ${ui.shareExpiry === '7d' ? 'selected' : ''}>${tr('exp7d')}</option>
@@ -120,7 +120,7 @@ export function renderSettingsTab() {
           </label>
         </div>
 
-        <button data-action="create-share" class="w-full min-h-[44px] py-2.5 rounded-full text-white text-xs font-bold hover:opacity-90 cursor-pointer border border-white/10" style="background:var(--ed-charcoal)">
+        <button data-action="create-share" class="w-full min-h-[44px] py-2.5 rounded-full text-white text-xs font-bold hover:opacity-90 cursor-pointer border border-[var(--border)]" style="background:var(--ed-charcoal)">
           ${tr('createShareBtn')}
         </button>
 
@@ -135,7 +135,7 @@ export function renderSettingsTab() {
               <div class="flex flex-wrap items-center gap-1.5">
                 <button data-action="preview-share" data-id="${esc(sh.id)}" class="min-h-[40px] px-3 py-1.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-semibold cursor-pointer">${tr('previewGuestBtn')}</button>
                 <button data-action="copy-share" data-id="${esc(sh.id)}" class="min-h-[40px] px-3 py-1.5 rounded-full bg-[var(--card)] border border-[var(--border)] font-semibold cursor-pointer">${tr('copyLinkBtn')}</button>
-                <button data-action="revoke-share" data-id="${esc(sh.id)}" class="min-h-[40px] px-3 py-1.5 rounded-full text-[#ef4444] hover:bg-[var(--card)] font-semibold cursor-pointer">${tr('revokeBtn')}</button>
+                <button data-action="revoke-share" data-id="${esc(sh.id)}" class="min-h-[40px] px-3 py-1.5 rounded-full text-[var(--danger-text)] hover:bg-[var(--card)] font-semibold cursor-pointer">${tr('revokeBtn')}</button>
               </div>
             </div>
           `).join('')}
@@ -153,10 +153,10 @@ export function renderSettingsTab() {
           <button data-action="export-json" class="min-h-[40px] px-4 py-2 rounded-full bg-[var(--background)] border border-[var(--border)] font-semibold cursor-pointer">${tr('exportJsonBtn')}</button>
           <label class="inline-flex items-center min-h-[40px] px-4 py-2 rounded-full bg-[var(--background)] border border-[var(--border)] font-semibold cursor-pointer">
             ${tr('importJsonBtn')}
-            <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
+            <input id="import-json-input" type="file" accept=".json,application/json" class="sr-only" />
           </label>
           <button data-action="seed-demo" class="min-h-[40px] px-4 py-2 rounded-full bg-[var(--background)] border border-[var(--border)] font-semibold cursor-pointer">${tr('seedDemoBtn')}</button>
-          <button data-action="clear-all" class="min-h-[40px] px-4 py-2 rounded-full border border-[#ef4444]/40 text-[#ef4444] font-semibold cursor-pointer">${tr('clearDemoBtn')}</button>
+          <button data-action="clear-all" class="min-h-[40px] px-4 py-2 rounded-full border border-[var(--danger-border)] text-[var(--danger-text)] font-semibold cursor-pointer">${tr('clearDemoBtn')}</button>
         </div>
       </div>
 

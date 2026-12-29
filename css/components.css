@@ -20,9 +20,17 @@
 .ed-card-interactive { cursor: pointer; }
 .ed-card-interactive:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 28px -10px rgba(28, 28, 30, 0.18);
+  box-shadow: var(--card-shadow-hover);
 }
 .ed-card-interactive:active { transform: scale(0.99); }
+
+/* Expand hit target area for visually compact controls (chips, switches, widget buttons) */
+.tap-expand { position: relative; }
+.tap-expand::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
 
 .dash-widget {
   position: relative;
@@ -77,8 +85,28 @@
 .hatch-track {
   background-image: repeating-linear-gradient(
     -45deg,
-    rgba(28, 28, 30, 0.05) 0px,
-    rgba(28, 28, 30, 0.05) 3px,
+    rgba(28, 28, 30, 0.06) 0px,
+    rgba(28, 28, 30, 0.06) 3px,
+    transparent 3px,
+    transparent 7px
+  );
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hatch-track {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.08) 0px,
+      rgba(255, 255, 255, 0.08) 3px,
+      transparent 3px,
+      transparent 7px
+    );
+  }
+}
+:root[data-theme="dark"] .hatch-track {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.08) 0px,
+    rgba(255, 255, 255, 0.08) 3px,
     transparent 3px,
     transparent 7px
   );
@@ -117,7 +145,7 @@
 /* Floating dark navigation dock */
 .ed-dock {
   background: var(--ed-charcoal);
-  border: 1px solid rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.38);
 }
 
@@ -274,8 +302,45 @@
 .dash-widget-empty {
   background-color: var(--card);
   color: var(--foreground);
-  border: 1px dashed var(--border);
+  border: 1px dashed var(--border-dashed);
 }
 .dash-widget-empty:hover {
   border-color: var(--muted-foreground);
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .dash-edit,
+  .cup-bubble,
+  .cup-bubble-2,
+  .poop-float,
+  .is-freezing,
+  .thermo-bubble,
+  .thermo-bubble-2,
+  .bulb-pump,
+  .is-high-bp,
+  .scale-idle,
+  .is-heavy,
+  .laser-core,
+  .laser-ring,
+  .is-low-spo2,
+  .steam-wisp,
+  .steam-wisp-2,
+  .is-full-food,
+  .mood-float,
+  .mood-sparkle-1,
+  .mood-sparkle-2,
+  .progress-overflow-glow {
+    animation: none !important;
+  }
+  .artorias-card-interactive:hover,
+  .ed-card-interactive:hover {
+    transform: none;
+  }
 }

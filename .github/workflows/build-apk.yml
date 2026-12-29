@@ -6,6 +6,7 @@ on:
       - main
     paths-ignore:
       - 'dist/**'
+      - 'README.md'
   workflow_dispatch:
 
 permissions:
@@ -32,18 +33,39 @@ jobs:
 
       - name: Install Android SDK 35 & Build Tools 35.0.0
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" || true
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           test -d "$ANDROID_HOME/platforms/android-35"
           test -d "$ANDROID_HOME/build-tools/35.0.0"
 
       - name: Build Debug APK
-        run: gradle -p android assembleDebug --no-daemon
+        run: gradle -p android assembleDebug --no-daemon --stacktrace
 
       - name: Copy and verify APK
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk Artorias-v1.2.apk
           ls -lh Artorias-v1.2.apk
-          unzip -l Artorias-v1.2.apk | grep -E "assets/www/(index\.html|js/app\.js|css/tokens\.css|vendor/tailwindcss\.min\.js)|classes\.dex"
+          APK_FILES="$(unzip -Z1 Artorias-v1.2.apk)"
+          for req in \
+            assets/www/index.html \
+            assets/www/manifest.webmanifest \
+            assets/www/pwa.js \
+            assets/www/sw.js \
+            assets/www/css/tokens.css \
+            assets/www/js/app.js \
+            assets/www/js/components/v2-characters.js \
+            assets/www/js/components/v32-physics.js \
+            assets/www/js/views/settings.js \
+            assets/www/js/views/advanced-settings.js \
+            assets/www/js/views/achievements.js \
+            assets/www/vendor/tailwindcss.min.js \
+            classes.dex; do
+            echo "$APK_FILES" | grep -Fx "$req" || { echo "Missing required APK entry: $req"; exit 1; }
+          done
+          if echo "$APK_FILES" | grep -E '^assets/www/.*(\.pdf|\.DS_Store|Thumbs\.db|\.log|/\.git/)'; then
+            echo "Unexpected junk file found in APK assets"
+            exit 1
+          fi
           "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging Artorias-v1.2.apk | head -n 20
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs Artorias-v1.2.apk
 
@@ -52,8 +74,10 @@ jobs:
         with:
           name: Artorias-v1.2.apk
           path: Artorias-v1.2.apk
+          if-no-files-found: error
 
       - name: Upload APK to Release v1.2.0
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload v1.2.0 Artorias-v1.2.apk --clobber

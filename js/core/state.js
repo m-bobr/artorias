@@ -5,6 +5,10 @@ import { loadState, saveState as storageSaveState, createSnapshot as storageCrea
 
 export const store = { state: loadState() };
 
+let _stateRev = 0;
+export const getStateRevision = () => _stateRev;
+export const bumpStateRevision = () => { _stateRev++; };
+
 // Check if opened via #artorias_share=... encoded read-only link
 let initialGuestShare = null;
 let initialGuestExpired = false;
@@ -147,6 +151,7 @@ export function getEntrySettings() {
 }
 
 export function persistState() {
+  _stateRev++;
   storageSaveState(store.state, Boolean(ui.guestShare || ui.guestShareExpired));
 }
 

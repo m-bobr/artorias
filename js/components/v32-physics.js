@@ -28,6 +28,8 @@ export function initV32HeroPhysics(opts) {
   const stage = document.getElementById('qa-hero-stage');
   if (!svg || !stage) return;
 
+  const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   if (cat === 'temp') {
     const { getTempC, setTempC, isEmptyTemp } = opts;
     let targetTilt = 0;
@@ -50,8 +52,12 @@ export function initV32HeroPhysics(opts) {
     const sig = ac.signal;
 
     const animate = () => {
-      if (!document.body.contains(svg)) {
+      if (sig.aborted || !document.body.contains(svg)) {
         stopV32HeroPhysics();
+        return;
+      }
+      if (document.hidden) {
+        _rafId = 0;
         return;
       }
       const stiffness = 0.09;
@@ -72,7 +78,17 @@ export function initV32HeroPhysics(opts) {
       }
       _rafId = requestAnimationFrame(animate);
     };
-    _rafId = requestAnimationFrame(animate);
+    if (!prefersReducedMotion && !document.hidden) {
+      _rafId = requestAnimationFrame(animate);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (sig.aborted) return;
+      if (document.hidden) {
+        if (_rafId) { cancelAnimationFrame(_rafId); _rafId = 0; }
+      } else if (!prefersReducedMotion && !_rafId && document.body.contains(svg)) {
+        _rafId = requestAnimationFrame(animate);
+      }
+    }, { signal: sig });
 
     svg.addEventListener('pointerdown', (e) => {
       if (e.target && e.target.closest('.temp-tick')) return;
@@ -186,8 +202,12 @@ export function initV32HeroPhysics(opts) {
   const sig = ac.signal;
 
   const animate = () => {
-    if (!document.body.contains(svg)) {
+    if (sig.aborted || !document.body.contains(svg)) {
       stopV32HeroPhysics();
+      return;
+    }
+    if (document.hidden) {
+      _rafId = 0;
       return;
     }
     const stiffness = 0.09;
@@ -219,7 +239,17 @@ export function initV32HeroPhysics(opts) {
 
     _rafId = requestAnimationFrame(animate);
   };
-  _rafId = requestAnimationFrame(animate);
+  if (!prefersReducedMotion && !document.hidden) {
+    _rafId = requestAnimationFrame(animate);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (sig.aborted) return;
+    if (document.hidden) {
+      if (_rafId) { cancelAnimationFrame(_rafId); _rafId = 0; }
+    } else if (!prefersReducedMotion && !_rafId && document.body.contains(svg)) {
+      _rafId = requestAnimationFrame(animate);
+    }
+  }, { signal: sig });
 
   const applyDragLive = (clientY) => {
     const r = svg.getBoundingClientRect();

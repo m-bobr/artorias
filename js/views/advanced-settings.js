@@ -12,7 +12,7 @@ function renderChip(label, cat, field, idx, minCount = 0, totalCount = 0) {
   return `
     <span class="inline-flex items-center gap-1.5 pl-3 ${canRemove ? 'pr-1.5' : 'pr-3'} py-1 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs font-semibold">
       <span class="tabular-nums">${esc(label)}</span>
-      ${canRemove ? `<button type="button" data-action="adv-remove-item" data-cat="${cat}" data-field="${field}" data-idx="${idx}" aria-label="${tr('delete')}" class="w-5 h-5 rounded-full bg-[var(--card)] hover:bg-[#ef4444]/20 hover:text-[#ef4444] inline-flex items-center justify-center text-[11px] font-bold cursor-pointer transition">×</button>` : ''}
+      ${canRemove ? `<button type="button" data-action="adv-remove-item" data-cat="${cat}" data-field="${field}" data-idx="${idx}" aria-label="${tr('delete')} ${esc(label)}" class="tap-expand w-6 h-6 rounded-full bg-[var(--card)] hover:bg-[#ef4444]/20 hover:text-[var(--danger-text)] inline-flex items-center justify-center text-xs font-bold cursor-pointer transition">×</button>` : ''}
     </span>`;
 }
 
@@ -20,7 +20,7 @@ function renderSectionCard(cat, title, enabled, focused, bodyHtml) {
   const c = CAT_MAP[cat] || { color: '#b8cc72', bgSoft: 'rgba(184,204,114,0.16)' };
   const uk = store.state.lang === 'uk';
   return `
-    <section id="adv-sec-${cat}" class="ed-card bg-[var(--card)] border ${focused ? 'ring-2' : 'border-[var(--border)]'} p-4 sm:p-5 space-y-3.5 scroll-mt-4" style="${focused ? `border-color:${c.color};--tw-ring-color:${c.color}66` : ''}">
+    <section id="adv-sec-${cat}" class="ed-card bg-[var(--card)] border border-[var(--border)] p-4 sm:p-5 space-y-3.5 scroll-mt-4" style="${focused ? `border-color:${c.color};box-shadow:0 0 0 2px ${c.color}` : ''}">
       <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border)]">
         <div class="flex items-center gap-2 min-w-0">
           <span class="w-3 h-3 rounded-full shrink-0" style="background:${c.color}"></span>
@@ -28,11 +28,11 @@ function renderSectionCard(cat, title, enabled, focused, bodyHtml) {
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <button type="button" data-action="dash-toggle" data-id="${cat}" aria-pressed="${enabled ? 'true' : 'false'}"
-            class="px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer transition"
-            style="${enabled ? `background:${c.bgSoft};border-color:${c.color};color:var(--foreground)` : 'background:var(--background);border-color:var(--border);border-style:dashed;color:var(--muted-foreground)'}">
+            class="min-h-[40px] px-3 py-1.5 rounded-full text-[11px] font-semibold border cursor-pointer transition"
+            style="${enabled ? `background:${c.bgSoft};border-color:${c.color};color:var(--foreground)` : 'background:var(--background);border-color:var(--border-dashed);border-style:dashed;color:var(--muted-foreground)'}">
             ${enabled ? (uk ? '✓ На дашборді' : '✓ On dashboard') : (uk ? '+ На дашборд' : '+ Show widget')}
           </button>
-          <button type="button" data-action="adv-reset-cat" data-cat="${cat}" class="px-2.5 py-1 rounded-full bg-[var(--background)] border border-[var(--border)] text-[11px] font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition">
+          <button type="button" data-action="adv-reset-cat" data-cat="${cat}" class="min-h-[40px] px-3 py-1.5 rounded-full bg-[var(--background)] border border-[var(--border)] text-[11px] font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition">
             ${tr('resetSectionBtn')}
           </button>
         </div>
@@ -53,16 +53,16 @@ export function renderAdvancedSettingsTab() {
   const cats = SECTION_ORDER.filter(id => !(id === 'diuresis' && rank < 5));
   const focusedCat = ui.advSettingsSection;
 
-  const inputCls = 'flex-1 min-w-0 h-[38px] px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-semibold focus:outline-none';
-  const addBtnCls = 'h-[38px] px-3.5 rounded-xl text-xs font-bold cursor-pointer shrink-0 transition hover:opacity-90';
+  const inputCls = 'flex-1 min-w-0 h-[40px] px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-semibold';
+  const addBtnCls = 'h-[40px] px-3.5 rounded-xl text-xs font-bold cursor-pointer shrink-0 transition hover:opacity-90';
   const addBtnStyle = 'background:var(--ed-matcha);color:#1c1c1e';
   const subLabelCls = 'text-[11px] font-semibold text-[var(--muted-foreground)]';
 
   const bodies = {
     water: `
-      <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]/60">
+      <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
         <label for="adv-water-daily-goal" class="text-xs font-semibold">${tr('dailyWaterGoal')}</label>
-        <input id="adv-water-daily-goal" type="number" min="50" max="10000" step="50" value="${Number(store.state.profile.waterGoal) || 2100}" class="w-24 h-[38px] px-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-extrabold text-center tabular-nums focus:outline-none" />
+        <input id="adv-water-daily-goal" type="number" min="50" max="10000" step="50" value="${Number(store.state.profile.waterGoal) || 2100}" class="w-24 h-[40px] px-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-extrabold text-center tabular-nums" />
       </div>
       <div class="space-y-2">
         <div class="${subLabelCls}">${uk ? 'Швидкі обʼєми (мл)' : 'Quick volumes (ml)'}</div>
@@ -74,7 +74,7 @@ export function renderAdvancedSettingsTab() {
           <button type="button" data-action="adv-add-item" data-cat="water" data-field="presets" class="${addBtnCls}" style="${addBtnStyle}">+ ${tr('addBtn')}</button>
         </div>
       </div>
-      <div class="space-y-2 pt-2 border-t border-[var(--border)]/60">
+      <div class="space-y-2 pt-2 border-t border-[var(--border)]">
         <div class="${subLabelCls}">${uk ? 'Категорії напоїв' : 'Drink categories'}</div>
         <div class="flex flex-wrap gap-1.5">
           ${es.water.drinks.map((d, i) => renderChip(uk ? d.uk : d.en, 'water', 'drinks', i, 1, es.water.drinks.length)).join('')}
@@ -86,9 +86,9 @@ export function renderAdvancedSettingsTab() {
       </div>`,
 
     diuresis: `
-      <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]/60">
+      <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
         <label for="adv-diuresis-daily-goal" class="text-xs font-semibold">${tr('dailyDiuresisGoal')}</label>
-        <input id="adv-diuresis-daily-goal" type="number" min="50" max="6000" step="50" value="${Number(store.state.profile.diuresisGoal) || 1500}" class="w-24 h-[38px] px-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-extrabold text-center tabular-nums focus:outline-none" />
+        <input id="adv-diuresis-daily-goal" type="number" min="50" max="6000" step="50" value="${Number(store.state.profile.diuresisGoal) || 1500}" class="w-24 h-[40px] px-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-extrabold text-center tabular-nums" />
       </div>
       <div class="space-y-2">
         <div class="${subLabelCls}">${uk ? 'Швидкі обʼєми (мл)' : 'Quick volumes (ml)'}</div>
@@ -112,14 +112,14 @@ export function renderAdvancedSettingsTab() {
           <button type="button" data-action="adv-add-item" data-cat="food" data-field="kcalPresets" class="${addBtnCls}" style="${addBtnStyle}">+ ${tr('addBtn')}</button>
         </div>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[var(--border)]/60">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[var(--border)]">
         <div class="flex items-center justify-between gap-2">
           <label for="adv-food-plate-limit" class="text-xs font-semibold">${tr('charMaxFoodLabel')}</label>
-          <input id="adv-food-plate-limit" type="number" min="100" max="5000" step="50" value="${es.food.plateLimit}" class="w-24 h-[38px] px-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-extrabold text-center tabular-nums focus:outline-none" />
+          <input id="adv-food-plate-limit" type="number" min="100" max="5000" step="50" value="${es.food.plateLimit}" class="w-24 h-[40px] px-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-extrabold text-center tabular-nums" />
         </div>
         <div class="flex items-center justify-between gap-2">
           <label for="adv-food-daily-goal" class="text-xs font-semibold">${tr('dailyKcalGoal')}</label>
-          <input id="adv-food-daily-goal" type="number" min="500" max="10000" step="50" value="${Number(store.state.profile.kcalGoal) || 2000}" class="w-24 h-[38px] px-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-extrabold text-center tabular-nums focus:outline-none" />
+          <input id="adv-food-daily-goal" type="number" min="500" max="10000" step="50" value="${Number(store.state.profile.kcalGoal) || 2000}" class="w-24 h-[40px] px-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-extrabold text-center tabular-nums" />
         </div>
       </div>`,
 
@@ -138,7 +138,7 @@ export function renderAdvancedSettingsTab() {
           }).join('')}
         </div>
       </div>
-      <div class="space-y-2 pt-2 border-t border-[var(--border)]/60">
+      <div class="space-y-2 pt-2 border-t border-[var(--border)]">
         <div class="${subLabelCls}">${tr('stoolTagsLabel')}</div>
         <div class="flex flex-wrap gap-1.5">
           ${es.stool.tags.length > 0
@@ -162,7 +162,7 @@ export function renderAdvancedSettingsTab() {
           <button type="button" data-action="adv-add-item" data-cat="temp" data-field="presets" class="${addBtnCls}" style="${addBtnStyle}">+ ${tr('addBtn')}</button>
         </div>
       </div>
-      <div class="space-y-2 pt-2 border-t border-[var(--border)]/60">
+      <div class="space-y-2 pt-2 border-t border-[var(--border)]">
         <div class="${subLabelCls}">${tr('symptoms')}</div>
         <div class="flex flex-wrap gap-1.5">
           ${es.temp.symptoms.map((s, i) => renderChip(uk ? s.uk : s.en, 'temp', 'symptoms', i, 0, es.temp.symptoms.length)).join('')}
@@ -172,14 +172,14 @@ export function renderAdvancedSettingsTab() {
           <button type="button" data-action="adv-add-item" data-cat="temp" data-field="symptoms" class="${addBtnCls}" style="${addBtnStyle}">+ ${tr('addBtn')}</button>
         </div>
       </div>
-      <div class="space-y-2 pt-2 border-t border-[var(--border)]/60">
+      <div class="space-y-2 pt-2 border-t border-[var(--border)]">
         <div class="${subLabelCls}">${uk ? 'Жарознижувальні препарати' : 'Antipyretics'}</div>
         <div class="flex flex-wrap gap-1.5">
           ${es.temp.antipyretics.map((a, i) => renderChip(`${uk ? a.nameUk : a.nameEn}${a.dose ? ' ' + a.dose : ''}`, 'temp', 'antipyretics', i, 0, es.temp.antipyretics.length)).join('')}
         </div>
         <div class="flex items-center gap-2">
           <input id="adv-in-temp-antipyretics-name" type="text" maxlength="32" placeholder="${tr('drugName')}" class="${inputCls}" data-adv-enter="temp:antipyretics" />
-          <input id="adv-in-temp-antipyretics-dose" type="text" maxlength="20" placeholder="${tr('drugDose')}" class="w-24 h-[38px] px-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-semibold focus:outline-none" data-adv-enter="temp:antipyretics" />
+          <input id="adv-in-temp-antipyretics-dose" type="text" maxlength="20" placeholder="${tr('drugDose')}" aria-label="${tr('drugDose')}" class="w-24 h-[40px] px-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-semibold" data-adv-enter="temp:antipyretics" />
           <button type="button" data-action="adv-add-item" data-cat="temp" data-field="antipyretics" class="${addBtnCls}" style="${addBtnStyle}">+ ${tr('addBtn')}</button>
         </div>
       </div>`,
@@ -191,17 +191,17 @@ export function renderAdvancedSettingsTab() {
           ${es.bp.presets.map((pr, i) => renderChip(`${pr.s}/${pr.d}`, 'bp', 'presets', i, 1, es.bp.presets.length)).join('')}
         </div>
         <div class="flex items-center gap-2">
-          <input id="adv-in-bp-sys" type="number" min="50" max="260" placeholder="SYS" class="${inputCls}" data-adv-enter="bp:presets" />
+          <input id="adv-in-bp-sys" type="number" min="50" max="260" placeholder="SYS" aria-label="SYS" class="${inputCls}" data-adv-enter="bp:presets" />
           <span class="text-xs font-bold text-[var(--muted-foreground)]">/</span>
-          <input id="adv-in-bp-dia" type="number" min="30" max="180" placeholder="DIA" class="${inputCls}" data-adv-enter="bp:presets" />
+          <input id="adv-in-bp-dia" type="number" min="30" max="180" placeholder="DIA" aria-label="DIA" class="${inputCls}" data-adv-enter="bp:presets" />
           <button type="button" data-action="adv-add-item" data-cat="bp" data-field="presets" class="${addBtnCls}" style="${addBtnStyle}">+ ${tr('addBtn')}</button>
         </div>
       </div>`,
 
     weight: `
-      <div class="flex items-center justify-between gap-3 pb-2 border-b border-[var(--border)]/60">
+      <div class="flex items-center justify-between gap-3 pb-2 border-b border-[var(--border)]">
         <label for="adv-weight-goal" class="text-xs font-semibold">${tr('weightGoalKg')}</label>
-        <input id="adv-weight-goal" type="number" min="${WEIGHT_MIN_KG}" max="${WEIGHT_MAX_KG}" step="0.1" value="${Number(store.state.profile.weightGoalKg ?? store.state.profile.weightKg) || 70}" class="w-24 h-[38px] px-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-extrabold text-center tabular-nums focus:outline-none" />
+        <input id="adv-weight-goal" type="number" min="${WEIGHT_MIN_KG}" max="${WEIGHT_MAX_KG}" step="0.1" value="${Number(store.state.profile.weightGoalKg ?? store.state.profile.weightKg) || 70}" class="w-24 h-[40px] px-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-extrabold text-center tabular-nums" />
       </div>
       <div class="space-y-2">
         <div class="${subLabelCls}">${uk ? 'Власні швидкі пресети (кг)' : 'Custom quick presets (kg)'}</div>
@@ -259,8 +259,8 @@ export function renderAdvancedSettingsTab() {
           const c = CAT_MAP[id];
           const on = focusedCat === id;
           return `
-            <button type="button" data-action="adv-jump-cat" data-cat="${id}"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition"
+            <button type="button" data-action="adv-jump-cat" data-cat="${id}" aria-pressed="${on ? 'true' : 'false'}"
+              class="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 rounded-full border text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition"
               style="${on ? `background:${c.bgSoft};border-color:${c.color};color:var(--foreground)` : 'background:var(--card);border-color:var(--border);color:var(--muted-foreground)'}">
               <span class="w-2 h-2 rounded-full" style="background:${c.color}"></span>
               <span>${tr('cat_' + id)}</span>

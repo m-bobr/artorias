@@ -2,17 +2,29 @@
 :root {
   color-scheme: light;
   --background: #ffffff;
+  --header-bg: rgba(255, 255, 255, 0.92);
   --foreground: #1c1c1e;
   --card: #f2f2f4;
   --surface-soft: #f2f2f4;
   --border: rgba(28, 28, 30, 0.08);
+  --border-dashed: rgba(28, 28, 30, 0.20);
   --primary: #1e1e20;
+  --primary-soft: rgba(30, 30, 32, 0.08);
   --primary-foreground: #ffffff;
   --secondary: #ebebf0;
   --secondary-foreground: #1c1c1e;
   --accent: #c5d882;
-  --muted-foreground: #6e6e73;
+  --muted-foreground: #5c5c63;
   --link: #5b55a8;
+  --focus-ring: #5b55a8;
+  --danger-text: #b91c1c;
+  --danger-soft: rgba(220, 38, 38, 0.12);
+  --danger-border: rgba(185, 28, 28, 0.45);
+  --warning-text: #92400e;
+  --warning-border: rgba(146, 64, 14, 0.45);
+  --success-text: #0f766e;
+  --stool-text: #92400e;
+  --streak-text: #9a3412;
   --ed-charcoal: #1e1e20;
   --ed-matcha: #c5d882;
   --ed-lavender: #a8a4d8;
@@ -25,17 +37,29 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --background: #121214;
+    --header-bg: rgba(18, 18, 20, 0.92);
     --foreground: #f5f5f7;
     --card: #1e1e22;
     --surface-soft: #1e1e22;
     --border: rgba(255, 255, 255, 0.10);
+    --border-dashed: rgba(255, 255, 255, 0.22);
     --primary: #c5d882;
+    --primary-soft: rgba(197, 216, 130, 0.14);
     --primary-foreground: #18181b;
     --secondary: #28282d;
     --secondary-foreground: #f5f5f7;
     --accent: #2c331c;
     --muted-foreground: #9a9aa3;
     --link: #b7b3e6;
+    --focus-ring: #b7b3e6;
+    --danger-text: #f87171;
+    --danger-soft: rgba(220, 38, 38, 0.16);
+    --danger-border: rgba(248, 113, 113, 0.45);
+    --warning-text: #fbbf24;
+    --warning-border: rgba(251, 191, 36, 0.45);
+    --success-text: #2dd4bf;
+    --stool-text: #fdba74;
+    --streak-text: #fb923c;
     --ed-charcoal: #26262a;
     --ed-matcha: #b8cc72;
     --ed-lavender: #9c97d1;
@@ -48,17 +72,29 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --background: #121214;
+  --header-bg: rgba(18, 18, 20, 0.92);
   --foreground: #f5f5f7;
   --card: #1e1e22;
   --surface-soft: #1e1e22;
   --border: rgba(255, 255, 255, 0.10);
+  --border-dashed: rgba(255, 255, 255, 0.22);
   --primary: #c5d882;
+  --primary-soft: rgba(197, 216, 130, 0.14);
   --primary-foreground: #18181b;
   --secondary: #28282d;
   --secondary-foreground: #f5f5f7;
   --accent: #2c331c;
   --muted-foreground: #9a9aa3;
   --link: #b7b3e6;
+  --focus-ring: #b7b3e6;
+  --danger-text: #f87171;
+  --danger-soft: rgba(220, 38, 38, 0.16);
+  --danger-border: rgba(248, 113, 113, 0.45);
+  --warning-text: #fbbf24;
+  --warning-border: rgba(251, 191, 36, 0.45);
+  --success-text: #2dd4bf;
+  --stool-text: #fdba74;
+  --streak-text: #fb923c;
   --ed-charcoal: #26262a;
   --ed-matcha: #b8cc72;
   --ed-lavender: #9c97d1;
@@ -79,12 +115,16 @@ html, body {
   overscroll-behavior-y: contain;
 }
 
+a:focus-visible,
 button:focus-visible,
+summary:focus-visible,
 [role="button"]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible,
 input:focus-visible,
 select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid var(--ed-lavender);
+textarea:focus-visible,
+label:has(> input.sr-only:focus-visible) {
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 

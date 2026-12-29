@@ -22,7 +22,14 @@ val syncWebAssets by tasks.registering(Sync::class) {
             "icons/**",
             "vendor/tailwindcss.min.js"
         )
-        exclude("**/.DS_Store", "**/*.log", "**/Thumbs.db")
+        exclude(
+            "**/.DS_Store",
+            "**/*.log",
+            "**/Thumbs.db",
+            "**/*.pdf",
+            "**/.git/**",
+            "dist/**"
+        )
     }
 }
 
@@ -40,7 +47,18 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
 
