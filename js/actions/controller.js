@@ -5,7 +5,7 @@ import {
 } from '../core/constants.js';
 import { tr } from '../core/i18n.js';
 import {
-  parseDate, fmtDate, addDays, todayStr, nowTimeStr, uid,
+  parseDate, fmtDate, addDays, todayStr, nowTimeStr, uid, getWeekStart,
   clampNum, calcNutrition, moodFromCoords, moodColorFromCoords, moodLevelFromPleasant,
   normalizeDiuresisColor, encodeBase64Utf8
 } from '../core/clinical.js';
@@ -27,7 +27,7 @@ import { initV32HeroPhysics, updateV32HeroInPlace, stopV32HeroPhysics } from '..
 import { renderVersionsModal, renderRecipeModal, renderReportModal, showToast } from '../components/modals.js';
 import { renderDashboardTab, initDashInteractions } from '../views/dashboard.js';
 import { renderDayTab, initDayInteractions } from '../views/day.js';
-import { renderCalendarControls, renderMonthGrid, renderWeekView, renderYearView } from '../views/calendar.js';
+import { renderCalendarControls, renderMonthGrid, renderWeekView, renderYearView, initCalendarInteractions, setPendingCalendarAnim } from '../views/calendar.js';
 import { renderAnalyticsTab } from '../views/analytics.js';
 import { renderProfileTab } from '../views/profile.js';
 import { renderSettingsTab } from '../views/settings.js';
@@ -57,11 +57,11 @@ export function initApp() {
   } else if (ui.tab === 'day') {
     mainHtml = renderDayTab();
   } else if (ui.tab === 'calendar') {
+    if (ui.calView === 'day') ui.calView = 'month';
     let calContent = '';
-    if (ui.calView === 'day') calContent = renderDayCard();
-    else if (ui.calView === 'month') calContent = renderMonthGrid();
-    else if (ui.calView === 'week') calContent = renderWeekView();
+    if (ui.calView === 'week') calContent = renderWeekView();
     else if (ui.calView === 'year') calContent = renderYearView();
+    else calContent = renderMonthGrid();
 
     mainHtml = `
       ${renderSickModeBanner()}
@@ -741,13 +741,38 @@ document.addEventListener('click', (ev) => {
   else if (act === 'close-modal') { ui.modal = null; ui.editingId = null; renderModal(); }
   else if (act === 'close-modal-bg') { if (ev.target === btn) { ui.modal = null; ui.editingId = null; renderModal(); } }
   else if (act === 'set-cal-view') {
-    ui.calView = btn.dataset.view;
-    if (ui.calView === 'day') ui.cursorDate = ui.selectedDate;
+    const nextView = btn.dataset.view;
+    if (nextView && nextView !== ui.calView) {
+      const order = { week: 0, month: 1, year: 2 };
+      const curOrder = order[ui.calView === 'day' ? 'month' : ui.calView] ?? 1;
+      const nextOrder = order[nextView] ?? 1;
+      setPendingCalendarAnim('y', nextOrder > curOrder ? 1 : -1);
+      ui.calView = nextView;
+      if (nextView === 'week' || nextView === 'month') ui.cursorDate = ui.selectedDate;
+      render();
+    }
+  }
+  else if (act === 'cal-today') {
+    const td = todayStr();
+    const curD = parseDate(ui.cursorDate);
+    const tdD = parseDate(td);
+    if (ui.calView === 'year') {
+      if (curD.getFullYear() !== tdD.getFullYear()) setPendingCalendarAnim('x', tdD.getFullYear() > curD.getFullYear() ? 1 : -1);
+    } else if (ui.calView === 'week') {
+      const curW = getWeekStart(ui.cursorDate), tdW = getWeekStart(td);
+      if (curW !== tdW) setPendingCalendarAnim('x', tdW > curW ? 1 : -1);
+    } else {
+      const curIdx = curD.getFullYear() * 12 + curD.getMonth();
+      const tdIdx = tdD.getFullYear() * 12 + tdD.getMonth();
+      if (curIdx !== tdIdx) setPendingCalendarAnim('x', tdIdx > curIdx ? 1 : -1);
+    }
+    ui.cursorDate = td;
+    ui.selectedDate = td;
     render();
   }
-  else if (act === 'cal-today') { ui.cursorDate = todayStr(); ui.selectedDate = todayStr(); render(); }
   else if (act === 'cal-prev' || act === 'cal-next') {
     const dir = act === 'cal-next' ? 1 : -1;
+    setPendingCalendarAnim('x', dir);
     const d = parseDate(ui.cursorDate);
     if (ui.calView === 'month') { d.setDate(1); d.setMonth(d.getMonth() + dir); }
     else if (ui.calView === 'year') d.setFullYear(d.getFullYear() + dir);
@@ -764,15 +789,22 @@ document.addEventListener('click', (ev) => {
   else if (act === 'select-date') {
     ui.selectedDate = btn.dataset.date;
     ui.cursorDate = btn.dataset.date;
-    ui.calView = 'day';
+    ui.activeFilters = [];
+    ui.tab = 'day';
     render();
   }
   else if (act === 'jump-month') {
+    setPendingCalendarAnim('y', -1);
     ui.cursorDate = `${btn.dataset.year}-${String(Number(btn.dataset.month) + 1).padStart(2, '0')}-01`;
-    ui.calView = 'month'; render();
+    ui.calView = 'month';
+    render();
   }
   else if (act === 'jump-day') {
-    ui.selectedDate = btn.dataset.date; ui.cursorDate = btn.dataset.date; ui.calView = 'day'; render();
+    ui.selectedDate = btn.dataset.date;
+    ui.cursorDate = btn.dataset.date;
+    ui.activeFilters = [];
+    ui.tab = 'day';
+    render();
   }
   else if (act === 'filter-clear') { ui.activeFilters = []; render(); }
   else if (act === 'filter-toggle') {
@@ -1687,6 +1719,23 @@ document.addEventListener('keydown', (ev) => {
 });
 
   initDashInteractions(render);
+  initCalendarInteractions({
+    onStepPeriod: (dir) => {
+      setPendingCalendarAnim('x', dir);
+      const d = parseDate(ui.cursorDate);
+      if (ui.calView === 'year') d.setFullYear(d.getFullYear() + dir);
+      else if (ui.calView === 'week') d.setDate(d.getDate() + dir * 7);
+      else { d.setDate(1); d.setMonth(d.getMonth() + dir); }
+      ui.cursorDate = fmtDate(d);
+      render();
+    },
+    onSwitchView: (nextView, dir) => {
+      setPendingCalendarAnim('y', dir);
+      ui.calView = nextView;
+      if (nextView === 'week' || nextView === 'month') ui.cursorDate = ui.selectedDate;
+      render();
+    }
+  });
   initDayInteractions({
     onShiftDay: (delta) => {
       const next = addDays(ui.selectedDate, delta);

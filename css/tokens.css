@@ -31,6 +31,14 @@
   --ed-lav-soft: #ebe9f7;
   --card-shadow: 0 2px 10px rgba(28, 28, 30, 0.04);
   --card-shadow-hover: 0 10px 26px -8px rgba(28, 28, 30, 0.14);
+  --cal-dot-empty: rgba(28, 28, 30, 0.12);
+  --cal-dot-dim: rgba(28, 28, 30, 0.06);
+  --cal-ring-selected: rgba(28, 28, 30, 0.72);
+  --cal-ring-today: rgba(28, 28, 30, 0.35);
+  --cal-handle: rgba(28, 28, 30, 0.16);
+  --cal-lav-border: rgba(168, 164, 216, 0.85);
+  --cal-lav-ring: rgba(168, 164, 216, 0.35);
+  --cal-matcha-border: rgba(125, 166, 50, 0.55);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -66,6 +74,14 @@
     --ed-lav-soft: #2a2840;
     --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
     --card-shadow-hover: 0 12px 28px -8px rgba(0, 0, 0, 0.55);
+    --cal-dot-empty: rgba(255, 255, 255, 0.10);
+    --cal-dot-dim: rgba(255, 255, 255, 0.06);
+    --cal-ring-selected: rgba(255, 255, 255, 0.75);
+    --cal-ring-today: rgba(255, 255, 255, 0.35);
+    --cal-handle: rgba(255, 255, 255, 0.15);
+    --cal-lav-border: rgba(156, 151, 209, 0.80);
+    --cal-lav-ring: rgba(156, 151, 209, 0.38);
+    --cal-matcha-border: rgba(184, 204, 114, 0.50);
   }
 }
 
@@ -101,6 +117,14 @@
   --ed-lav-soft: #2a2840;
   --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
   --card-shadow-hover: 0 12px 28px -8px rgba(0, 0, 0, 0.55);
+  --cal-dot-empty: rgba(255, 255, 255, 0.10);
+  --cal-dot-dim: rgba(255, 255, 255, 0.06);
+  --cal-ring-selected: rgba(255, 255, 255, 0.75);
+  --cal-ring-today: rgba(255, 255, 255, 0.35);
+  --cal-handle: rgba(255, 255, 255, 0.15);
+  --cal-lav-border: rgba(156, 151, 209, 0.80);
+  --cal-lav-ring: rgba(156, 151, 209, 0.38);
+  --cal-matcha-border: rgba(184, 204, 114, 0.50);
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }

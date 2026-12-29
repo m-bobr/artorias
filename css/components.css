@@ -369,6 +369,55 @@
   border-color: var(--muted-foreground);
 }
 
+/* Artorias v1.2 — Stitch Calendar Grid & View Transitions */
+.cal-day-dot {
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  position: relative;
+}
+.cal-ring-selected {
+  box-shadow: 0 0 0 2px var(--cal-ring-selected);
+}
+.cal-ring-today {
+  box-shadow: 0 0 0 2px var(--cal-ring-today);
+}
+.cal-year-card-selected {
+  border-color: var(--cal-lav-border);
+  box-shadow: 0 0 0 1px var(--cal-lav-ring);
+}
+.cal-year-card-current {
+  border-color: var(--cal-matcha-border);
+}
+#calendar-days-grid {
+  will-change: transform, opacity;
+}
+@keyframes calInLeft {
+  from { opacity: 0; transform: translate3d(-28px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes calInRight {
+  from { opacity: 0; transform: translate3d(28px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes calInUp {
+  from { opacity: 0; transform: translate3d(0, 16px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes calInDown {
+  from { opacity: 0; transform: translate3d(0, -16px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.cal-anim-left { animation: calInLeft 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.cal-anim-right { animation: calInRight 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.cal-anim-up { animation: calInUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.cal-anim-down { animation: calInDown 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
 /* Respect reduced motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -397,7 +446,11 @@
   .mood-float,
   .mood-sparkle-1,
   .mood-sparkle-2,
-  .progress-overflow-glow {
+  .progress-overflow-glow,
+  .cal-anim-left,
+  .cal-anim-right,
+  .cal-anim-up,
+  .cal-anim-down {
     animation: none !important;
   }
   .artorias-card-interactive:hover,

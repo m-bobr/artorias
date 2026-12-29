@@ -1,5 +1,5 @@
 /* Artorias PWA Service Worker — Offline-First App Shell */
-const CACHE_NAME = 'artorias-pwa-v1.5.10-smooth-anim';
+const CACHE_NAME = 'artorias-pwa-v1.5.11-calendar-stitch';
 const APP_SHELL = [
   './',
   './index.html',
