@@ -1,5 +1,5 @@
 /* Artorias PWA Service Worker — Offline-First App Shell */
-const CACHE_NAME = 'artorias-pwa-v1.5.7-audit-opt';
+const CACHE_NAME = 'artorias-pwa-v1.5.9-dock-fix';
 const APP_SHELL = [
   './',
   './index.html',
@@ -21,6 +21,7 @@ const APP_SHELL = [
   './js/core/food-api.js',
   './js/components/charts.js',
   './js/components/header.js',
+  './js/components/dock.js',
   './js/components/timeline.js',
   './js/components/forms.js',
   './js/components/v2-characters.js',

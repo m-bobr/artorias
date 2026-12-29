@@ -62,7 +62,6 @@ export function isSubPageTab(tab = ui.tab) {
 
 export function renderHeader() {
   const rank = versionRank(store.state.activeVersion);
-  const tabs = getAvailableTabs();
 
   return `
     ${ui.guestShare ? `
@@ -111,28 +110,6 @@ export function renderHeader() {
         </div>
       </div>
     </header>
-    ` : ''}
-
-    <!-- Floating Dark Pill Navigation Dock + Detached Circular + Button -->
-    ${!ui.guestShareExpired ? `
-      <div class="fixed bottom-0 inset-x-0 z-40 pointer-events-none flex justify-center items-center gap-2.5 ed-dock-wrap px-3">
-        <nav class="ed-dock pointer-events-auto rounded-full p-1.5 flex items-center gap-1" aria-label="${store.state.lang === 'uk' ? 'Основна навігація' : 'Primary navigation'}">
-          ${tabs.map(t => {
-            const active = ui.tab === t.id || (t.id === 'dashboard' && (ui.tab === 'widget' || ui.tab === 'achievements'));
-            return `
-              <button data-action="set-tab" data-tab="${t.id}" title="${t.label}" aria-label="${t.label}" ${active ? 'aria-current="page"' : ''}
-                class="w-11 h-11 ${active ? 'bg-white text-[#1c1c1e]' : 'text-white/80 hover:text-white hover:bg-white/10'} rounded-full inline-flex items-center justify-center cursor-pointer transition-all">
-                ${t.icon}
-              </button>
-            `;
-          }).join('')}
-        </nav>
-        ${!ui.guestShare ? `
-          <button data-action="open-quick-add" class="pointer-events-auto w-14 h-14 rounded-full inline-flex items-center justify-center cursor-pointer transition hover:scale-105 active:scale-95 shrink-0 ${ui.tab === 'add' ? 'bg-white text-[#1c1c1e] border border-[var(--border)] shadow-lg' : 'ed-dock text-white'}" aria-label="${tr('addEntry')}" title="${tr('addEntry')}" ${ui.tab === 'add' ? 'aria-current="page"' : ''}>
-            ${ICO.plus}
-          </button>
-        ` : ''}
-      </div>
     ` : ''}
   `;
 }

@@ -149,6 +149,68 @@
   box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.38);
 }
 
+/* Liquid Gooey Navigation Dock & Quick Menu Popover */
+#liquid-dock {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  position: relative;
+  border-radius: 9999px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#liquid-layer {
+  position: absolute;
+  inset: 0;
+  filter: url(#liquid-goo);
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+.liquid-blob {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  border-radius: 9999px;
+  background: #ffffff;
+  will-change: transform;
+  pointer-events: none;
+}
+#blob-main { width: 36px; height: 36px; }
+#blob-trail { width: 32px; height: 32px; }
+#blob-bridge { width: 28px; height: 28px; }
+.dock-item {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  position: relative;
+  z-index: 10;
+  transition: transform 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.dock-item:active { transform: scale(0.92); }
+#fab-btn { width: 56px; height: 56px; flex-shrink: 0; }
+.dock-quick-tile:hover { border-color: var(--cat-hover, var(--muted-foreground)); }
+
+#quick-menu {
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#quick-menu.is-closed {
+  opacity: 0;
+  transform: translateY(10px) scale(0.96);
+  pointer-events: none;
+}
+#quick-menu.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
 .dot-ring { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--cat); }
 
 @keyframes slideUp {

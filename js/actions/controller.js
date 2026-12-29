@@ -20,6 +20,7 @@ import {
 import { getVisibleEntries, getDayStats } from '../core/analytics.js';
 import { getAllLocalFoods, searchOpenFoodFacts, lookupBarcodeOFF } from '../core/food-api.js';
 import { renderHeader, renderSickModeBanner, isSubPageTab } from '../components/header.js';
+import { syncLiquidDock, toggleQuickMenu, closeQuickMenu, isQuickMenuOpen } from '../components/dock.js';
 import { renderDayCard } from '../components/timeline.js';
 import { renderQuickAddModal, renderWidgetScreen, renderWidgetScreenInner, renderAddScreen, renderAddScreenInner, renderQaHeroStage } from '../components/forms.js';
 import { initV32HeroPhysics, stopV32HeroPhysics } from '../components/v32-physics.js';
@@ -102,6 +103,15 @@ export function initApp() {
   `;
 
   renderModal(false);
+  syncLiquidDock({
+    onSelectTab: (tabId) => {
+      closeQuickMenu();
+      if (ui.tab !== tabId) {
+        ui.tab = tabId;
+        render();
+      }
+    }
+  });
 }
 
 function renderModal(refreshSubScreen = true) {
@@ -632,11 +642,16 @@ function buildShareLink(sh) {
 
 // Global click handler
 document.addEventListener('click', (ev) => {
+  if (isQuickMenuOpen() && !ev.target.closest('#quick-menu, #fab-btn')) {
+    closeQuickMenu();
+  }
   const btn = ev.target.closest('[data-action]');
   if (!btn) return;
   const act = btn.dataset.action;
 
-  if (act === 'set-tab') { ui.tab = btn.dataset.tab; render(); }
+  if (act === 'set-tab') { closeQuickMenu(); ui.tab = btn.dataset.tab; render(); }
+  else if (act === 'toggle-quick-menu') { toggleQuickMenu(); }
+  else if (act === 'dock-quick-pick') { closeQuickMenu(); openWidgetScreen(btn.dataset.cat, null, ui.tab); }
   else if (act === 'open-day-tab') {
     if (btn.dataset.date) { ui.selectedDate = btn.dataset.date; ui.cursorDate = btn.dataset.date; }
     ui.tab = 'day'; render();
@@ -699,6 +714,7 @@ document.addEventListener('click', (ev) => {
   }
   else if (act === 'toggle-legend') { ui.showLegend = !ui.showLegend; render(); }
   else if (act === 'open-quick-add') {
+    closeQuickMenu();
     if (btn.dataset.date) {
       ui.selectedDate = btn.dataset.date;
       ui.cursorDate = btn.dataset.date;
@@ -728,7 +744,7 @@ document.addEventListener('click', (ev) => {
     });
     persistState(); render(); showToast(`🟣 ${tr('cat_diuresis')} +${ml} ${tr('ml')} · ${store.state.lang === 'uk' ? colObj.uk : colObj.en}`);
   }
-  else if (act === 'open-widget-screen') { openWidgetScreen(btn.dataset.cat); }
+  else if (act === 'open-widget-screen') { closeQuickMenu(); openWidgetScreen(btn.dataset.cat); }
   else if (act === 'close-widget-screen') {
     const ret = ui.widgetReturnTab || 'dashboard';
     ui.editingId = null; ui.widgetCat = null; ui.widgetReturnTab = null; ui.tab = ret; render();
@@ -737,6 +753,7 @@ document.addEventListener('click', (ev) => {
   else if (act === 'open-achievements') { ui.tab = 'achievements'; render(); }
   else if (act === 'close-achievements') { ui.tab = 'dashboard'; render(); }
   else if (act === 'open-settings') {
+    closeQuickMenu();
     if (ui.tab === 'settings') {
       ui.tab = ui.prevTab || 'dashboard';
     } else {
@@ -1578,7 +1595,8 @@ document.addEventListener('change', (ev) => {
 
 // Keyboard shortcuts
 document.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape' && ui.modal) { ui.modal = null; ui.editingId = null; renderModal(); }
+  if (ev.key === 'Escape' && isQuickMenuOpen()) { closeQuickMenu(); }
+  else if (ev.key === 'Escape' && ui.modal) { ui.modal = null; ui.editingId = null; renderModal(); }
   else if (ev.key === 'Escape' && ui.tab === 'widget') {
     const ret = ui.widgetReturnTab || 'dashboard';
     ui.editingId = null; ui.widgetCat = null; ui.widgetReturnTab = null; ui.tab = ret; render();
