@@ -26,7 +26,7 @@ import { renderQuickAddModal, renderWidgetScreen, renderWidgetScreenInner, rende
 import { initV32HeroPhysics, stopV32HeroPhysics } from '../components/v32-physics.js';
 import { renderVersionsModal, renderRecipeModal, renderReportModal, showToast } from '../components/modals.js';
 import { renderDashboardTab, initDashInteractions } from '../views/dashboard.js';
-import { renderDayTab } from '../views/day.js';
+import { renderDayTab, initDayInteractions } from '../views/day.js';
 import { renderCalendarControls, renderMonthGrid, renderWeekView, renderYearView } from '../views/calendar.js';
 import { renderAnalyticsTab } from '../views/analytics.js';
 import { renderProfileTab } from '../views/profile.js';
@@ -394,7 +394,8 @@ function openQuickAdd(defaultCat = null, editEntry = null) {
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
-function openWidgetScreen(cat, editEntry = null) {
+function openWidgetScreen(cat, editEntry = null, returnTab = null) {
+  ui.widgetReturnTab = returnTab || (ui.tab === 'widget' ? (ui.widgetReturnTab || 'dashboard') : (ui.tab === 'day' || ui.tab === 'calendar' ? ui.tab : 'dashboard'));
   initQaFormState(cat, editEntry);
   ui.modal = null;
   ui.widgetCat = cat;
@@ -569,8 +570,9 @@ function saveQuickAdd() {
   ui.modal = null;
   ui.editingId = null;
   if (fromWidget) {
-    ui.tab = 'dashboard';
+    ui.tab = ui.widgetReturnTab || 'dashboard';
     ui.widgetCat = null;
+    ui.widgetReturnTab = null;
   } else if (fromAdd) {
     ui.tab = ui.prevTab || 'dashboard';
   }
@@ -726,7 +728,10 @@ document.addEventListener('click', (ev) => {
     persistState(); render(); showToast(`🟣 ${tr('cat_diuresis')} +${ml} ${tr('ml')} · ${store.state.lang === 'uk' ? colObj.uk : colObj.en}`);
   }
   else if (act === 'open-widget-screen') { openWidgetScreen(btn.dataset.cat); }
-  else if (act === 'close-widget-screen') { ui.editingId = null; ui.widgetCat = null; ui.tab = 'dashboard'; render(); }
+  else if (act === 'close-widget-screen') {
+    const ret = ui.widgetReturnTab || 'dashboard';
+    ui.editingId = null; ui.widgetCat = null; ui.widgetReturnTab = null; ui.tab = ret; render();
+  }
   else if (act === 'close-add-screen') { ui.editingId = null; ui.tab = ui.prevTab || 'dashboard'; render(); }
   else if (act === 'open-achievements') { ui.tab = 'achievements'; render(); }
   else if (act === 'close-achievements') { ui.tab = 'dashboard'; render(); }
@@ -890,12 +895,42 @@ document.addEventListener('click', (ev) => {
       showToast(tr('toastSaved'));
     }
   }
-  else if (act === 'cancel-widget-edit') { openWidgetScreen(ui.widgetCat || ui.qaCat); }
+  else if (act === 'day-pill-filter') {
+    const c = btn.dataset.cat;
+    ui.activeFilters = (ui.activeFilters.length === 1 && ui.activeFilters[0] === c) ? [] : [c];
+    render();
+  }
+  else if (act === 'cancel-widget-edit') {
+    if (ui.widgetReturnTab && ui.widgetReturnTab !== 'dashboard') {
+      const ret = ui.widgetReturnTab;
+      ui.editingId = null; ui.widgetCat = null; ui.widgetReturnTab = null; ui.tab = ret; render();
+    } else {
+      openWidgetScreen(ui.widgetCat || ui.qaCat, null, ui.widgetReturnTab);
+    }
+  }
+  else if (act === 'open-entry-edit') {
+    if (ev.target.closest('button[data-action="edit-entry"]')) return;
+    if (ui.guestShare) return;
+    const entry = store.state.entries.find(e => e.id === btn.dataset.id);
+    if (entry) openWidgetScreen(entry.category, entry, ui.tab);
+  }
   else if (act === 'edit-entry') {
     const entry = store.state.entries.find(e => e.id === btn.dataset.id);
     if (entry) {
-      if (ui.tab === 'widget' && entry.category === ui.widgetCat) openWidgetScreen(entry.category, entry);
-      else openQuickAdd(entry.category, entry);
+      openWidgetScreen(entry.category, entry, ui.tab);
+    }
+  }
+  else if (act === 'delete-editing-entry') {
+    if (ui.editingId) {
+      store.state.entries = store.state.entries.filter(e => e.id !== ui.editingId);
+      const ret = ui.tab === 'widget' ? (ui.widgetReturnTab || 'dashboard') : (ui.prevTab || 'dashboard');
+      ui.editingId = null;
+      ui.widgetCat = null;
+      ui.widgetReturnTab = null;
+      ui.tab = ret;
+      persistState();
+      render();
+      showToast(tr('toastDeleted'));
     }
   }
   else if (act === 'delete-entry') {
@@ -1073,6 +1108,7 @@ document.addEventListener('click', (ev) => {
     ui.bpContext.push(arm);
     renderModal();
   }
+  else if (act === 'qa-bp-toggle-med') { ui.bpMedTaken = !ui.bpMedTaken; renderModal(); }
   else if (act === 'qa-bp-ctx') {
     const c = btn.dataset.ctx;
     ui.bpContext = ui.bpContext.includes(c) ? ui.bpContext.filter(x => x !== c) : [...ui.bpContext, c];
@@ -1542,7 +1578,10 @@ document.addEventListener('change', (ev) => {
 // Keyboard shortcuts
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape' && ui.modal) { ui.modal = null; ui.editingId = null; renderModal(); }
-  else if (ev.key === 'Escape' && ui.tab === 'widget') { ui.editingId = null; ui.widgetCat = null; ui.tab = 'dashboard'; render(); }
+  else if (ev.key === 'Escape' && ui.tab === 'widget') {
+    const ret = ui.widgetReturnTab || 'dashboard';
+    ui.editingId = null; ui.widgetCat = null; ui.widgetReturnTab = null; ui.tab = ret; render();
+  }
   else if (ev.key === 'Escape' && ui.tab === 'add') { ui.editingId = null; ui.tab = ui.prevTab || 'dashboard'; render(); }
   else if (ev.key === 'Escape' && ui.tab === 'achievements') { ui.tab = 'dashboard'; render(); }
   else if (ev.key === 'Escape' && ui.tab === 'settings') { ui.tab = ui.prevTab || 'dashboard'; render(); }
@@ -1561,6 +1600,25 @@ document.addEventListener('keydown', (ev) => {
 });
 
   initDashInteractions(render);
+  initDayInteractions({
+    onShiftDay: (delta) => {
+      const next = addDays(ui.selectedDate, delta);
+      ui.selectedDate = next;
+      ui.cursorDate = next;
+      ui.activeFilters = [];
+      render();
+    },
+    onDeleteEntry: (id) => {
+      store.state.entries = store.state.entries.filter(e => e.id !== id);
+      persistState();
+      render();
+      showToast(tr('toastDeleted'));
+    },
+    onEditEntry: (id) => {
+      const entry = store.state.entries.find(e => e.id === id);
+      if (entry) openWidgetScreen(entry.category, entry, ui.tab);
+    }
+  });
 
   // Re-render dashboard when crossing mobile (2-col) <-> tablet (3-col) breakpoint
   let lastCols = getDashCols();

@@ -91,7 +91,7 @@ export function renderCalendarControls() {
   `;
 }
 
-function formatEntriesCount(n, lang) {
+export function formatEntriesCount(n, lang) {
   if (lang !== 'uk') return `${n} ${n === 1 ? 'entry' : 'entries'}`;
   const mod10 = n % 10;
   const mod100 = n % 100;
@@ -111,6 +111,9 @@ export function renderDaySummaryCard({
   isOverlayMatch = false,
   showDots = false,
   interactive = true,
+  interactivePills = false,
+  activeFilters = [],
+  compact = false,
   headerRightHtml = null,
   extraPills = [],
   uk = store.state.lang === 'uk'
@@ -123,6 +126,7 @@ export function renderDaySummaryCard({
     : (isToday ? 'ring-1 ring-[var(--ed-charcoal)]/35' : '');
 
   const fadeCls = id === 'month-day-preview' ? 'animate-fade' : '';
+  const padCls = compact ? 'p-3.5 sm:p-4 space-y-3' : 'p-5 space-y-4';
 
   if (st.list.length === 0) {
     const emptyInteractiveAttrs = interactive
@@ -130,7 +134,7 @@ export function renderDaySummaryCard({
       : '';
     const emptyInteractiveCls = interactive ? 'ed-card-interactive cursor-pointer' : '';
     return `
-      <div ${idAttr} ${emptyInteractiveAttrs} class="ed-card ${emptyInteractiveCls} bg-[var(--card)] border border-dashed border-[var(--border)] p-5 space-y-3.5 flex flex-col justify-between ${fadeCls} ${ringCls}">
+      <div ${idAttr} ${emptyInteractiveAttrs} class="ed-card ${emptyInteractiveCls} bg-[var(--card)] border border-dashed border-[var(--border)] ${compact ? 'p-3.5 sm:p-4 space-y-3' : 'p-5 space-y-3.5'} flex flex-col justify-between ${fadeCls} ${ringCls}">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0">
             <div class="text-xs font-semibold text-[var(--muted-foreground)]">${subtitlePrefix} · ${countLabel}</div>
@@ -152,38 +156,38 @@ export function renderDaySummaryCard({
 
   const pills = [];
   if (st.byCat.food.length > 0) {
-    pills.push(`🍽 ${st.kcal} ${tr('kcal')} · ${tr('prot')}${st.protein} ${tr('fat')}${st.fat} ${tr('carb')}${st.carbs}`);
+    pills.push({ cat: 'food', text: `🍽 ${st.kcal} ${tr('kcal')} · ${tr('prot')}${st.protein} ${tr('fat')}${st.fat} ${tr('carb')}${st.carbs}` });
   }
   if (st.byCat.water.length > 0) {
-    pills.push(`💧 ${st.waterEff} ${tr('ml')}${st.caffeine > 0 ? ` · ☕ ${st.caffeine}` : ''}`);
+    pills.push({ cat: 'water', text: `💧 ${st.waterEff} ${tr('ml')}${st.caffeine > 0 ? ` · ☕ ${st.caffeine}` : ''}` });
   }
   if (st.diuresisCount > 0) {
-    pills.push(`🟣 ${st.diuresisTotal} ${tr('ml')} (${st.diuresisCount}×)`);
+    pills.push({ cat: 'diuresis', text: `🟣 ${st.diuresisTotal} ${tr('ml')} (${st.diuresisCount}×)` });
   }
   if (st.byCat.temp.length > 0) {
     const tempStr = st.minTemp !== st.maxTemp ? `${st.minTemp}–${st.maxTemp}°C` : `${st.avgTemp}°C`;
-    pills.push(`🌡 ${tempStr}`);
+    pills.push({ cat: 'temp', text: `🌡 ${tempStr}` });
   }
   if (st.byCat.bp.length > 0) {
-    pills.push(`❤️ ${st.avgSys}/${st.avgDia}${st.avgPulse ? ` · ♥ ${st.avgPulse}` : ''}`);
+    pills.push({ cat: 'bp', text: `❤️ ${st.avgSys}/${st.avgDia}${st.avgPulse ? ` · ♥ ${st.avgPulse}` : ''}` });
   }
   if (st.byCat.spo2.length > 0) {
-    pills.push(`🫁 ${st.avgSpo2}%`);
+    pills.push({ cat: 'spo2', text: `🫁 ${st.avgSpo2}%` });
   }
   if (st.stoolCount > 0) {
-    pills.push(`🟤 ${st.stoolCount}× · ${tr('stoolTypeShort')} ${st.lastBristol}`);
+    pills.push({ cat: 'stool', text: `🟤 ${st.stoolCount}× · ${tr('stoolTypeShort')} ${st.lastBristol}` });
   }
   if (st.lastWeight !== null) {
-    pills.push(`⚖️ ${st.lastWeight.toFixed(1)} ${tr('kgUnit')}`);
+    pills.push({ cat: 'weight', text: `⚖️ ${st.lastWeight.toFixed(1)} ${tr('kgUnit')}` });
   }
   if (st.byCat.mood.length > 0) {
     const lastMood = st.byCat.mood[st.byCat.mood.length - 1];
     const mLabel = esc(lastMood.moodLabel || moodFromCoords(lastMood.moodEnergy ?? 5, lastMood.moodPleasant ?? 5, store.state.lang));
-    pills.push(`😊 ${mLabel}${st.byCat.mood.length > 1 ? ` (${st.byCat.mood.length}×)` : ''}`);
+    pills.push({ cat: 'mood', text: `😊 ${mLabel}${st.byCat.mood.length > 1 ? ` (${st.byCat.mood.length}×)` : ''}` });
   }
 
   if (Array.isArray(extraPills) && extraPills.length) {
-    pills.push(...extraPills);
+    extraPills.forEach(p => pills.push({ cat: null, text: p }));
   }
 
   const interactiveAttrs = interactive
@@ -197,10 +201,18 @@ export function renderDaySummaryCard({
           ${hasAlert ? `<span aria-hidden="true" class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#ef4444] text-white text-[10px] font-black leading-none inline-flex items-center justify-center shadow">!</span>` : ''}
         </span>`;
 
+  const pillsHtml = pills.map(p => {
+    if (interactivePills && p.cat) {
+      const isOn = Array.isArray(activeFilters) && activeFilters.includes(p.cat);
+      return `<button type="button" data-action="day-pill-filter" data-cat="${p.cat}" class="summary-pill ${isOn ? 'bg-[#1c1c1e] text-white' : 'bg-white/60 hover:bg-white/85 text-[#1c1c1e]'} px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums cursor-pointer transition-all active:scale-95">${p.text}</button>`;
+    }
+    return `<span class="bg-white/60 text-[#1c1c1e] px-2.5 py-1 rounded-full text-xs font-bold tabular-nums">${p.text}</span>`;
+  }).join('');
+
   return `
     <div ${idAttr} ${interactiveAttrs}
-      class="ed-card ${interactiveCls} p-5 space-y-4 flex flex-col justify-between ${fadeCls} ${ringCls}" style="background:var(--ed-matcha);color:#1c1c1e">
-      <div class="flex flex-wrap items-start justify-between gap-3">
+      class="ed-card ${interactiveCls} ${padCls} flex flex-col justify-between ${fadeCls} ${ringCls}" style="background:var(--ed-matcha);color:#1c1c1e">
+      <div class="flex flex-wrap items-start justify-between gap-2.5">
         <div class="min-w-0">
           <div class="text-xs font-semibold opacity-75">${isOverlayMatch ? '★ ' : ''}${subtitlePrefix} · ${countLabel}</div>
           <h3 class="text-lg font-extrabold tracking-tight mt-0.5">${heading}</h3>
@@ -208,7 +220,7 @@ export function renderDaySummaryCard({
         ${rightSlot}
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
-        ${pills.map(p => `<span class="bg-white/60 text-[#1c1c1e] px-2.5 py-1 rounded-full text-xs font-bold tabular-nums">${p}</span>`).join('')}
+        ${pillsHtml}
       </div>
       ${(showDots || interactive) ? `
       <div class="flex items-center justify-between gap-2">

@@ -45,6 +45,9 @@ export function renderDayCard() {
         heading: dateHeading,
         subtitlePrefix: dayBadge,
         interactive: false,
+        interactivePills: true,
+        activeFilters: ui.activeFilters,
+        compact: true,
         showDots: true,
         headerRightHtml: addBtnHtml,
         extraPills: (rank >= 4 && st.hasFever) ? [`💧 ${tr('adaptiveBoost')}`] : [],
@@ -87,8 +90,8 @@ export function renderDayCard() {
           <p class="text-xs text-[var(--muted-foreground)]">${tr('noEntriesHint')}</p>
         </div>
       ` : `
-        <div class="space-y-2">
-          ${filteredList.map(e => renderTimelineItem(e, rank)).join('')}
+        <div class="space-y-1.5">
+          ${[...filteredList].reverse().map(e => renderTimelineItem(e, rank)).join('')}
         </div>
       `}
 
@@ -308,28 +311,42 @@ export function renderTimelineItem(e, rank) {
       : `<div class="text-xs text-[var(--muted-foreground)] mt-1">“${esc(e.note)}”</div>`)
     : '';
 
+  const uk = store.state.lang === 'uk';
+  const canEdit = !ui.guestShare;
+  const swipeReveal = canEdit ? `
+      <div class="absolute inset-0 flex items-center justify-between px-4 pointer-events-none">
+        <div class="swipe-bg-delete flex items-center gap-1.5 text-red-400 font-bold text-xs opacity-0 transition-opacity duration-150">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14"/></svg>
+          <span>${tr('delete')}</span>
+        </div>
+        <div class="swipe-bg-edit flex items-center gap-1.5 text-[#c5d882] font-bold text-xs opacity-0 transition-opacity duration-150">
+          <span>${uk ? 'Редагувати' : 'Edit'}</span>
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+        </div>
+      </div>` : '';
+
   return `
-    <div class="p-3 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-start justify-between gap-2.5 group">
-      <div class="flex items-start gap-2.5 min-w-0">
-        <div class="flex flex-col items-center pt-1 shrink-0">
-          <span class="w-2.5 h-2.5 rounded-full" style="background:${c.color}"></span>
-          ${rank >= 2 ? `<span class="text-xs font-mono text-[var(--muted-foreground)] mt-1 tabular-nums">${esc(e.time || '')}</span>` : ''}
-        </div>
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-sm font-semibold leading-snug">${title}</span>
-            ${badge}
+    <div class="timeline-item-wrap relative overflow-hidden rounded-2xl transition-[max-height,opacity,margin] duration-200 ease-out" data-entry-id="${esc(e.id)}" data-entry-cat="${e.category}" style="max-height:160px">
+      ${swipeReveal}
+      <div ${canEdit ? `data-action="open-entry-edit" data-id="${esc(e.id)}"` : ''} class="timeline-item-card relative z-10 p-2.5 sm:p-3 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2 transition-colors ${canEdit ? 'cursor-pointer hover:border-[var(--muted-foreground)]/40' : ''}" style="will-change:transform">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="flex flex-col items-center shrink-0 w-9">
+            <span class="w-2.5 h-2.5 rounded-full" style="background:${c.color}"></span>
+            ${rank >= 2 ? `<span class="text-[11px] font-mono text-[var(--muted-foreground)] mt-0.5 tabular-nums">${esc(e.time || '')}</span>` : ''}
           </div>
-          ${sub ? `<div class="text-xs text-[var(--muted-foreground)] mt-0.5 leading-snug">${sub}</div>` : ''}
-          ${noteHtml}
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs sm:text-[13px] font-bold leading-snug">${title}</span>
+              ${badge}
+            </div>
+            ${sub ? `<div class="text-[11px] text-[var(--muted-foreground)] tabular-nums mt-0.5 leading-snug">${sub}</div>` : ''}
+            ${noteHtml}
+          </div>
         </div>
+        ${canEdit ? `
+          <button type="button" data-action="edit-entry" data-id="${esc(e.id)}" aria-label="${tr('editEntry')}" class="w-9 h-9 rounded-xl bg-[var(--card)] border border-[var(--border)] inline-flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--muted-foreground)]/40 text-sm shrink-0 transition-colors cursor-pointer" title="${tr('editEntry')}">✎</button>
+        ` : ''}
       </div>
-      ${!ui.guestShare ? `
-        <div class="flex items-center gap-1 shrink-0">
-          <button data-action="edit-entry" data-id="${esc(e.id)}" aria-label="${tr('editEntry')}" class="w-10 h-10 rounded-full inline-flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--card)] cursor-pointer" title="${tr('editEntry')}">${ICO.edit}</button>
-          <button data-action="delete-entry" data-id="${esc(e.id)}" aria-label="${tr('delete')}" class="w-10 h-10 rounded-full inline-flex items-center justify-center text-[var(--muted-foreground)] hover:text-[#ef4444] hover:bg-[var(--card)] cursor-pointer" title="${tr('delete')}">${ICO.trash}</button>
-        </div>
-      ` : ''}
     </div>
   `;
 }

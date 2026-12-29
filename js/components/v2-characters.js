@@ -547,7 +547,7 @@ export function renderBpCharacterSvg(sys = 120, dia = 80) {
   let closest = ticks[0].sys, minD = Infinity;
   ticks.forEach(tk => { const df = Math.abs(tk.sys - s); if (df < minD) { minD = df; closest = tk.sys; } });
 
-  return `<svg class="w-[146px] h-[126px] sm:w-[158px] sm:h-[136px] shrink-0" viewBox="0 0 184 156" fill="none" role="img" aria-label="Blood pressure monitor ${isEmpty ? 'empty' : s + '/' + d}">
+  return `<svg class="w-full max-w-[270px] h-full max-h-[235px]" viewBox="0 0 184 156" fill="none" role="img" aria-label="Blood pressure monitor ${isEmpty ? 'empty' : s + '/' + d}">
     <defs>
       <clipPath id="v2bp-clip"><rect x="36" y="18" width="76" height="114" rx="18"/></clipPath>
       <linearGradient id="v2bp-sheen" x1="0" y1="0" x2="1" y2="0">
@@ -664,7 +664,7 @@ export function renderWeightCharacterSvg(weightKg = 70, targetKg = 70, kgUnit = 
   let closest = ticks[2].v, minD = Infinity;
   ticks.forEach(tk => { const df = Math.abs(tk.v - w); if (df < minD) { minD = df; closest = tk.v; } });
 
-  return `<svg class="w-[146px] h-[126px] sm:w-[158px] sm:h-[136px] shrink-0" viewBox="0 0 184 156" fill="none" role="img" aria-label="Weight scale ${isEmpty ? 'empty' : w.toFixed(1) + ' ' + kgUnit}">
+  return `<svg class="w-full max-w-[270px] h-full max-h-[235px]" viewBox="0 0 184 156" fill="none" role="img" aria-label="Weight scale ${isEmpty ? 'empty' : w.toFixed(1) + ' ' + kgUnit}">
     <defs>
       <clipPath id="v2wt-clip"><rect x="24" y="20" width="100" height="108" rx="22"/></clipPath>
       <linearGradient id="v2wt-sheen" x1="0" y1="0" x2="1" y2="1">
@@ -761,7 +761,7 @@ export function renderSpo2CharacterSvg(spo2 = 98) {
   let closest = ticks[1].v, minD = Infinity;
   ticks.forEach(tk => { const df = Math.abs(tk.v - v); if (df < minD) { minD = df; closest = tk.v; } });
 
-  return `<svg class="w-[144px] h-[126px] sm:w-[156px] sm:h-[138px] shrink-0" viewBox="0 0 184 158" fill="none" role="img" aria-label="Pulse oximeter ${isEmpty ? 'empty' : v + '%'}">
+  return `<svg class="w-full max-w-[270px] h-full max-h-[235px]" viewBox="0 0 184 158" fill="none" role="img" aria-label="Pulse oximeter ${isEmpty ? 'empty' : v + '%'}">
     <defs>
       <clipPath id="v2sp-clip"><path d="M 34 24 A 14 14 0 0 1 48 10 H 88 A 14 14 0 0 1 102 24 V 116 A 34 26 0 0 1 34 116 Z"/></clipPath>
       <linearGradient id="v2sp-sheen" x1="0" y1="0" x2="1" y2="1">
@@ -880,7 +880,7 @@ export function renderFoodCharacterSvg(kcal = 450, protein = 26, carbs = 50, fib
   let closest = ticks[2].v, minD = Infinity;
   ticks.forEach(tk => { const df = Math.abs(tk.v - k); if (df < minD) { minD = df; closest = tk.v; } });
 
-  return `<svg class="w-[144px] h-[132px] sm:w-[156px] sm:h-[144px] shrink-0" viewBox="0 0 184 160" fill="none" role="img" aria-label="Food plate ${k} kcal">
+  return `<svg class="w-full max-w-[260px] h-full max-h-[215px]" viewBox="0 0 184 160" fill="none" role="img" aria-label="Food plate ${k} kcal">
     <defs>
       <clipPath id="v2f-well"><circle cx="72" cy="80" r="56"/></clipPath>
       <clipPath id="v2f-plate"><rect class="v2-liquid-transition" x="14" y="${plateC.y}" width="116" height="${plateC.h}"/></clipPath>
@@ -1028,7 +1028,7 @@ export function renderMoodCharacterSvg(selectedLevel = null, todayColors = [], l
     { v: 5, y: 35 }, { v: 4, y: 54 }, { v: 3, y: 74 }, { v: 2, y: 93 }, { v: 1, y: 112 }
   ];
 
-  return `<svg class="w-[144px] h-[128px] sm:w-[156px] sm:h-[140px] shrink-0" viewBox="0 0 184 156" fill="none" role="img" aria-label="Mood level ${sel ?? 'empty'}">
+  return `<svg class="w-full max-w-[240px] h-full max-h-[195px]" viewBox="0 0 184 156" fill="none" role="img" aria-label="Mood level ${sel ?? 'empty'}">
     <defs>
       <linearGradient id="v2m-grad" gradientUnits="userSpaceOnUse" x1="0" y1="128" x2="0" y2="${Math.min(126, fillTopY)}">
         <stop offset="0%" stop-color="${c1}"/>

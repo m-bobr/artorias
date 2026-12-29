@@ -84,7 +84,7 @@ function renderCustomizeLink(cat, color) {
 }
 
 function isV32CompactFooterCat(cat) {
-  return cat === 'water' || cat === 'diuresis' || cat === 'stool' || cat === 'temp';
+  return ['water', 'diuresis', 'stool', 'temp', 'bp', 'weight', 'spo2', 'food', 'mood'].includes(cat);
 }
 
 function renderGearCustomizePill(cat, color) {
@@ -134,8 +134,8 @@ function renderCompactTimeSaveBar(uk, isEdit, cancelAction = '') {
         <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 7v5l3 2"/></svg>
         <input id="qa-time" type="time" value="${esc(ui.qaTime)}" class="bg-transparent text-xs font-bold tabular-nums focus:outline-none w-[62px]" aria-label="${uk ? 'Час' : 'Time'}" />
       </label>
-      ${isEdit && cancelAction ? `<button type="button" data-action="${cancelAction}" class="min-h-[44px] px-3.5 py-2 rounded-full bg-[var(--background)] border border-[var(--border)] text-xs font-semibold cursor-pointer shrink-0">${tr('cancel')}</button>` : ''}
-      <button type="button" data-action="save-qa" class="flex-1 min-w-0 min-h-[44px] py-2 rounded-full text-sm font-extrabold hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer" style="background:var(--ed-matcha);color:#1c1c1e">${tr('save')}</button>
+      ${isEdit ? `<button type="button" data-action="delete-editing-entry" aria-label="${tr('delete')}" title="${tr('delete')}" class="w-11 h-11 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 hover:bg-red-500/25 inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors">${ICO.trash}</button>` : ''}
+      <button type="button" data-action="save-qa" class="flex-1 min-w-0 min-h-[44px] px-4 py-2 rounded-full text-sm font-extrabold hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer" style="background:var(--ed-matcha);color:#1c1c1e">${tr('save')}</button>
     </div>`;
 }
 
@@ -353,20 +353,26 @@ export function renderQaHeroStage(cat) {
     const isEmpty = s === null;
     const cls = isEmpty ? null : classifyBP(s, d);
     const color = isEmpty ? '#9a9aa3' : (s < 100 || d < 60) ? '#38bdf8' : (s >= 140 || d >= 90) ? '#ef4444' : (s >= 130 || d >= 85) ? '#fbbf24' : '#b8cc72';
-    const label = isEmpty ? (uk ? 'Введіть тиск' : 'Enter BP') : (s < 100 || d < 60) ? (uk ? 'Знижений' : 'Low') : tr('bpZones')[cls.key];
+    const label = isEmpty ? (uk ? 'Ще немає записів' : 'No entries yet') : (s < 100 || d < 60) ? (uk ? 'Знижений' : 'Low') : tr('bpZones')[cls.key];
     return `
-      ${renderBpCharacterSvg(s, d)}
-      <div class="flex-1 min-w-0 flex flex-col items-start gap-2 pr-1">
-        <div>
-          <div class="text-[11px] font-medium text-[var(--muted-foreground)]">${!hasDraft && lastSaved ? `${uk ? 'Останній сьогодні' : 'Latest today'} · ${esc(lastSaved.time)}` : (uk ? 'Артеріальний тиск' : 'Blood pressure')}</div>
-          <div class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none mt-0.5">${isEmpty ? '—/—' : `${s}/${d}`}</div>
-          <div class="text-[11px] font-semibold mt-0.5 tabular-nums" style="color:${color}">${isEmpty ? (uk ? 'мм рт.ст.' : 'mmHg') : `${uk ? 'мм рт.ст. · Пульс' : 'mmHg · Pulse'} ${p ?? '—'}`}</div>
+      <div class="w-full flex items-start justify-between gap-1.5 shrink-0">
+        <div class="min-w-0 flex flex-col">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10.5px] font-semibold text-[var(--muted-foreground)] leading-tight shrink-0">${!hasDraft && lastSaved ? `${uk ? 'Останній сьогодні' : 'Latest today'} · ${esc(lastSaved.time)}` : (uk ? 'Артеріальний тиск' : 'Blood pressure')}</span>
+            <div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[9.5px] font-bold transition-colors whitespace-nowrap shrink-0" style="background:${isEmpty ? 'rgba(154,154,163,0.14)' : `${color}22`};border-color:${isEmpty ? 'rgba(154,154,163,0.32)' : `${color}66`};color:var(--foreground)">
+              <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${color}"></span>
+              <span>${label}</span>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-1 mt-0.5 flex-wrap">
+            <span class="text-2xl font-extrabold tabular-nums tracking-tight leading-none" style="color:${isEmpty ? 'var(--muted-foreground)' : 'var(--foreground)'}">${isEmpty ? '—/—' : `${s}/${d}`}</span>
+            <span class="text-[11px] font-bold leading-none ml-1 tabular-nums" style="color:${color}">${isEmpty ? (uk ? 'мм рт.ст.' : 'mmHg') : `${uk ? 'мм рт.ст. · Пульс' : 'mmHg · Pulse'} ${p ?? '—'}`}</span>
+          </div>
         </div>
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:${color}22;border-color:${color}66">
-          <i class="w-2 h-2 rounded-full" style="background:${color}"></i>
-          <span>${label}</span>
-        </span>
-        <button type="button" data-action="qa-bp-preset" data-sys="120" data-dia="80" data-pulse="72" class="px-3 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold tabular-nums cursor-pointer">120/80</button>
+        ${renderGearCustomizePill('bp', '#b8cc72')}
+      </div>
+      <div class="flex-1 min-h-0 w-full flex items-center justify-center">
+        ${renderBpCharacterSvg(s, d)}
       </div>`;
   }
 
@@ -382,23 +388,27 @@ export function renderQaHeroStage(cat) {
     const delta = isEmpty ? 0 : Math.round((w - tgt) * 10) / 10;
     const deltaStr = delta === 0 ? (uk ? 'В цілі' : 'On target') : `${delta > 0 ? '+' : ''}${delta.toFixed(1)}`;
     const color = isEmpty ? '#9a9aa3' : w < tgt - 10 ? '#38bdf8' : w >= tgt + 20 ? '#ef4444' : w >= tgt + 6 ? '#fbbf24' : '#b8cc72';
-    const label = isEmpty ? (uk ? 'Введіть вагу' : 'Enter weight') : w < tgt - 10 ? (uk ? 'Нижче цілі' : 'Below goal') : w >= tgt + 20 ? (uk ? 'Вище норми' : 'Above range') : w >= tgt + 6 ? (uk ? 'Вище цілі' : 'Above goal') : (uk ? 'Норма' : 'Normal');
+    const label = isEmpty ? (uk ? 'Ще немає записів' : 'No entries yet') : w < tgt - 10 ? (uk ? 'Нижче цілі' : 'Below goal') : w >= tgt + 20 ? (uk ? 'Вище норми' : 'Above range') : w >= tgt + 6 ? (uk ? 'Вище цілі' : 'Above goal') : (uk ? 'Норма' : 'Normal');
     return `
-      ${renderWeightCharacterSvg(w, tgt, tr('kgUnit'))}
-      <div class="flex-1 min-w-0 flex flex-col items-start gap-2 pr-1">
-        <div>
-          <div class="text-[11px] font-medium text-[var(--muted-foreground)]">${!hasDraft && lastSaved ? `${uk ? 'Останній сьогодні' : 'Latest today'} · ${esc(lastSaved.time)}` : (uk ? 'Вага тіла' : 'Body weight')}</div>
-          <div class="flex items-baseline gap-1 mt-0.5">
-            <span class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none">${isEmpty ? '—' : w.toFixed(1)}</span>
-            <span class="text-xs font-bold text-[var(--muted-foreground)]">${tr('kgUnit')}</span>
+      <div class="w-full flex items-start justify-between gap-1.5 shrink-0">
+        <div class="min-w-0 flex flex-col">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10.5px] font-semibold text-[var(--muted-foreground)] leading-tight shrink-0">${!hasDraft && lastSaved ? `${uk ? 'Останній сьогодні' : 'Latest today'} · ${esc(lastSaved.time)}` : (uk ? 'Вага тіла' : 'Body weight')}</span>
+            <div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[9.5px] font-bold transition-colors whitespace-nowrap shrink-0" style="background:${isEmpty ? 'rgba(154,154,163,0.14)' : `${color}22`};border-color:${isEmpty ? 'rgba(154,154,163,0.32)' : `${color}66`};color:var(--foreground)">
+              <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${color}"></span>
+              <span>${label}</span>
+            </div>
           </div>
-          <div class="text-[11px] font-semibold mt-0.5 tabular-nums" style="color:${color}">${uk ? 'Ціль:' : 'Goal:'} ${tgt.toFixed(1)} ${tr('kgUnit')}${isEmpty ? '' : ` (${deltaStr})`}</div>
+          <div class="flex items-baseline gap-1 mt-0.5 flex-wrap">
+            <span class="text-2xl font-extrabold tabular-nums tracking-tight leading-none" style="color:${isEmpty ? 'var(--muted-foreground)' : 'var(--foreground)'}">${isEmpty ? '—' : w.toFixed(1)}</span>
+            <span class="text-xs font-bold text-[var(--muted-foreground)] leading-none">${tr('kgUnit')}</span>
+            <span class="text-[10.5px] font-bold leading-none ml-1 tabular-nums" style="color:${color}">${uk ? 'Ціль:' : 'Goal:'} ${tgt.toFixed(1)} ${tr('kgUnit')}${isEmpty ? '' : ` (${deltaStr})`}</span>
+          </div>
         </div>
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:${color}22;border-color:${color}66">
-          <i class="w-2 h-2 rounded-full" style="background:${color}"></i>
-          <span>${label}</span>
-        </span>
-        <button type="button" data-action="qa-weight-set" data-weight="${tgt}" class="px-3 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold tabular-nums cursor-pointer">${tgt.toFixed(1)} ${tr('kgUnit')}</button>
+        ${renderGearCustomizePill('weight', '#b8cc72')}
+      </div>
+      <div class="flex-1 min-h-0 w-full flex items-center justify-center">
+        ${renderWeightCharacterSvg(w, tgt, tr('kgUnit'))}
       </div>`;
   }
 
@@ -415,23 +425,27 @@ export function renderQaHeroStage(cat) {
     const isEmpty = v === null;
     const cls = isEmpty ? null : classifySpo2(v);
     const color = isEmpty ? '#9a9aa3' : v < 91 ? '#ef4444' : v <= 94 ? '#fbbf24' : '#b8cc72';
-    const label = isEmpty ? (uk ? 'Введіть SpO₂' : 'Enter SpO₂') : v < 91 ? (uk ? 'Гіпоксія' : 'Low') : v <= 94 ? (uk ? 'Знижена' : 'Borderline') : tr('spo2Zones')[cls.key].replace(/\s*\(.+\)/, '');
+    const label = isEmpty ? (uk ? 'Ще немає записів' : 'No entries yet') : v < 91 ? (uk ? 'Гіпоксія' : 'Low') : v <= 94 ? (uk ? 'Знижена' : 'Borderline') : tr('spo2Zones')[cls.key].replace(/\s*\(.+\)/, '');
     return `
-      ${renderSpo2CharacterSvg(v)}
-      <div class="flex-1 min-w-0 flex flex-col items-start gap-2 pr-1">
-        <div>
-          <div class="text-[11px] font-medium text-[var(--muted-foreground)]">${!hasDraft && lastSaved ? `${uk ? 'Останній сьогодні' : 'Latest today'} · ${esc(lastSaved.time)}` : (uk ? 'Сатурація (SpO₂)' : 'Saturation (SpO₂)')}</div>
-          <div class="flex items-baseline gap-0.5 mt-0.5">
-            <span class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none">${isEmpty ? '—' : v}</span>
-            <span class="text-sm font-bold text-[var(--muted-foreground)]">%</span>
+      <div class="w-full flex items-start justify-between gap-1.5 shrink-0">
+        <div class="min-w-0 flex flex-col">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10.5px] font-semibold text-[var(--muted-foreground)] leading-tight shrink-0">${!hasDraft && lastSaved ? `${uk ? 'Останній сьогодні' : 'Latest today'} · ${esc(lastSaved.time)}` : (uk ? 'Сатурація (SpO₂)' : 'Saturation (SpO₂)')}</span>
+            <div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[9.5px] font-bold transition-colors whitespace-nowrap shrink-0" style="background:${isEmpty ? 'rgba(154,154,163,0.14)' : `${color}22`};border-color:${isEmpty ? 'rgba(154,154,163,0.32)' : `${color}66`};color:var(--foreground)">
+              <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${color}"></span>
+              <span>${label}</span>
+            </div>
           </div>
-          <div class="text-[11px] font-semibold mt-0.5 tabular-nums" style="color:${color}">${uk ? 'Пульс' : 'Pulse'} ${p ?? '—'} ${tr('bpm')}</div>
+          <div class="flex items-baseline gap-1 mt-0.5 flex-wrap">
+            <span class="text-2xl font-extrabold tabular-nums tracking-tight leading-none" style="color:${isEmpty ? 'var(--muted-foreground)' : 'var(--foreground)'}">${isEmpty ? '—' : v}</span>
+            <span class="text-xs font-bold text-[var(--muted-foreground)] leading-none">%</span>
+            <span class="text-[10.5px] font-bold leading-none ml-1 tabular-nums" style="color:${color}">${uk ? 'Пульс' : 'Pulse'} ${p ?? '—'} ${tr('bpm')}</span>
+          </div>
         </div>
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:${color}22;border-color:${color}66">
-          <i class="w-2 h-2 rounded-full" style="background:${color}"></i>
-          <span>${label}</span>
-        </span>
-        <button type="button" data-action="qa-spo2-preset" data-val="98" class="px-3 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold tabular-nums cursor-pointer">98%</button>
+        ${renderGearCustomizePill('spo2', '#b8cc72')}
+      </div>
+      <div class="flex-1 min-h-0 w-full flex items-center justify-center">
+        ${renderSpo2CharacterSvg(v)}
       </div>`;
   }
 
@@ -450,29 +464,34 @@ export function renderQaHeroStage(cat) {
     const c = Math.round(savedC + addC);
     const fib = Math.round(savedFib + addFib);
     const plateLimit = Math.max(100, Math.round(Number(es.food.plateLimit) || 1000));
-    const color = k <= 0 ? '#9a9aa3' : k > plateLimit ? '#ef4444' : k > Math.round(plateLimit * 0.7) ? '#fbbf24' : k < Math.round(plateLimit * 0.25) ? '#38bdf8' : '#b8cc72';
-    const label = k <= 0 ? (uk ? 'Порожня тарілка' : 'Empty plate')
+    const isEmpty = k <= 0;
+    const color = isEmpty ? '#9a9aa3' : k > plateLimit ? '#ef4444' : k > Math.round(plateLimit * 0.7) ? '#fbbf24' : k < Math.round(plateLimit * 0.25) ? '#38bdf8' : '#b8cc72';
+    const label = isEmpty ? (uk ? 'Ще немає записів' : 'No entries yet')
       : k > plateLimit ? (uk ? `Перевищено (>${plateLimit})` : `Over (>${plateLimit})`)
       : k > Math.round(plateLimit * 0.7) ? (uk ? 'Ситно' : 'Hearty')
       : k < Math.round(plateLimit * 0.25) ? (uk ? 'Легко' : 'Light')
       : (uk ? 'Збалансовано' : 'Balanced');
     return `
-      ${renderFoodCharacterSvg(k, p, c, fib, plateLimit)}
-      <div class="flex-1 min-w-0 flex flex-col items-start gap-1.5 pr-1">
-        <div>
-          <div class="text-[11px] font-medium text-[var(--muted-foreground)]">${savedK > 0 ? (uk ? 'Сьогодні всього' : 'Logged today') : (uk ? 'Тарілка · Всього' : 'Plate · Total')}</div>
-          <div class="flex items-baseline gap-1 mt-0.5 flex-wrap">
-            <span id="qa-food-hero-kcal" class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none" style="color:${k <= 0 ? 'var(--muted-foreground)' : 'var(--foreground)'}">${k <= 0 ? '—' : k}</span>
-            <span class="text-xs font-bold text-[var(--muted-foreground)]">${tr('kcal')}</span>
-            ${savedK > 0 && addK > 0 ? `<span class="text-[10.5px] font-bold px-1.5 py-0.5 rounded-full tabular-nums" style="background:rgba(184,204,114,0.22);color:#b8cc72">+${addK}</span>` : ''}
+      <div class="w-full flex items-start justify-between gap-1.5 shrink-0">
+        <div class="min-w-0 flex flex-col">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10.5px] font-semibold text-[var(--muted-foreground)] leading-tight shrink-0">${savedK > 0 ? (uk ? 'Сьогодні всього' : 'Logged today') : `${uk ? 'Тарілка · Ліміт' : 'Plate · Limit'} ${plateLimit}`}</span>
+            <div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[9.5px] font-bold transition-colors whitespace-nowrap shrink-0" style="background:${isEmpty ? 'rgba(154,154,163,0.14)' : `${color}22`};border-color:${isEmpty ? 'rgba(154,154,163,0.32)' : `${color}66`};color:var(--foreground)">
+              <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${color}"></span>
+              <span>${label}</span>
+            </div>
           </div>
-          <div id="qa-food-hero-macros" class="text-[10.5px] font-semibold mt-0.5 tabular-nums truncate" style="color:${color}">${k <= 0 ? `${tr('prot')} — · ${tr('carb')} — · ${uk ? 'Влк' : 'Fib'} —` : `${tr('prot')} ${p}${uk ? 'г' : 'g'} · ${tr('carb')} ${c}${uk ? 'г' : 'g'} · ${uk ? 'Влк' : 'Fib'} ${fib}${uk ? 'г' : 'g'}`}</div>
+          <div class="flex items-baseline gap-1 mt-0.5 flex-wrap">
+            <span id="qa-food-hero-kcal" class="text-2xl font-extrabold tabular-nums tracking-tight leading-none" style="color:${isEmpty ? 'var(--muted-foreground)' : 'var(--foreground)'}">${isEmpty ? '—' : k}</span>
+            <span class="text-xs font-bold text-[var(--muted-foreground)] leading-none">${tr('kcal')}</span>
+            ${savedK > 0 && addK > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums leading-none" style="background:rgba(184,204,114,0.22);color:#b8cc72">+${addK}</span>` : ''}
+            <span id="qa-food-hero-macros" class="text-[10px] font-bold tabular-nums leading-none ml-1 truncate" style="color:${color}">${isEmpty ? `${tr('prot')} — · ${tr('carb')} — · ${uk ? 'Влк' : 'Fib'} —` : `${tr('prot')} ${p}${uk ? 'г' : 'g'} · ${tr('carb')} ${c}${uk ? 'г' : 'g'} · ${uk ? 'Влк' : 'Fib'} ${fib}${uk ? 'г' : 'g'}`}</span>
+          </div>
         </div>
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:${color}22;border-color:${color}66">
-          <i class="w-2 h-2 rounded-full" style="background:${color}"></i>
-          <span class="truncate">${label}</span>
-        </span>
-        <div class="text-[10px] text-[var(--muted-foreground)]">${uk ? 'Ліміт тарілки: ' : 'Plate limit: '}<strong class="text-[var(--foreground)]">${plateLimit} ${tr('kcal')}</strong></div>
+        ${renderGearCustomizePill('food', '#b8cc72')}
+      </div>
+      <div class="flex-1 min-h-0 w-full flex items-center justify-center">
+        ${renderFoodCharacterSvg(k, p, c, fib, plateLimit)}
       </div>`;
   }
 
@@ -495,31 +514,39 @@ export function renderQaHeroStage(cat) {
       ? 'rgba(154,154,163,0.22)'
       : recentCols.length === 1 ? recentCols[0] : `linear-gradient(90deg, ${recentCols.join(', ')})`;
     const color = isEmpty ? '#9a9aa3' : theme.color;
+    const countText = isEmpty
+      ? (uk ? '0% · Порожньо' : '0% · Empty')
+      : `${todayLevels.length} ${uk ? (todayLevels.length === 1 ? 'запис' : todayLevels.length < 5 ? 'записи' : 'записів') : 'log'}`;
     return `
-      ${renderMoodCharacterSvg(displayLvl, displayColors, displayLvl, isEmpty ? false : theme.sparkles)}
-      <div class="flex-1 min-w-0 flex flex-col items-start gap-1.5 pr-1">
-        <div class="w-full flex items-center justify-between gap-1">
-          <span class="text-[11px] font-medium text-[var(--muted-foreground)]">${hasDraft ? (uk ? 'Превʼю' : 'Preview') : (uk ? 'Сьогодні' : 'Today')}</span>
-          <span class="text-[10.5px] font-bold tabular-nums" style="color:${color}">${fillPct}% · ${Math.min(displayColors.length, 3)}/3</span>
-        </div>
-        <div class="flex items-baseline gap-1">
-          <span class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none">${isEmpty ? '—' : displayLvl}</span>
-          <span class="text-xs font-bold text-[var(--muted-foreground)]">/ 5</span>
-        </div>
-        <div class="text-[10.5px] font-semibold truncate" style="color:${color}">${isEmpty ? (uk ? 'Оберіть нижче або на полі' : 'Pick below or on pad') : (uk ? theme.subUk : theme.subEn)}</div>
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border" style="background:${isEmpty ? 'rgba(154,154,163,0.14)' : theme.pillBg};border-color:${isEmpty ? 'rgba(154,154,163,0.32)' : theme.pillBorder}">
-          <i class="w-2 h-2 rounded-full" style="background:${color}"></i>
-          <span>${isEmpty ? (uk ? 'Оберіть настрій' : 'Choose mood') : (uk ? theme.uk : theme.en)}</span>
-        </span>
-        <div class="w-full space-y-1 pt-0.5">
-          <div class="flex items-center justify-between text-[10px]">
-            <span class="flex items-center gap-1">
-              ${displayColors.slice(-5).map(col => `<i class="w-2 h-2 rounded-full inline-block" style="background:${col}"></i>`).join('') || `<span class="text-[var(--muted-foreground)]">0 ${uk ? 'записів' : 'entries'}</span>`}
-            </span>
-            <span class="font-semibold tabular-nums" style="color:${color}">${todayLevels.length} ${uk ? 'зап.' : 'log'}</span>
+      <div class="w-full flex items-start justify-between gap-1.5 shrink-0">
+        <div class="min-w-0 flex flex-col">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10.5px] font-semibold text-[var(--muted-foreground)] leading-tight shrink-0">${hasDraft ? (uk ? 'Превʼю' : 'Preview') : (uk ? 'Сьогодні' : 'Today')}</span>
+            <div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[9.5px] font-bold transition-colors whitespace-nowrap shrink-0" style="background:${isEmpty ? 'rgba(154,154,163,0.14)' : theme.pillBg};border-color:${isEmpty ? 'rgba(154,154,163,0.32)' : theme.pillBorder};color:var(--foreground)">
+              <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${color}"></span>
+              <span>${isEmpty ? (uk ? 'Ще немає записів' : 'No entries yet') : (uk ? theme.uk : theme.en)}</span>
+            </div>
+            <span class="text-[10px] font-extrabold tabular-nums shrink-0" style="color:${color}">${fillPct}% · ${Math.min(displayColors.length, 3)}/3</span>
           </div>
-          <div class="w-full h-1.5 rounded-full" style="background:${barBg}"></div>
+          <div class="flex items-baseline gap-1 mt-0.5 flex-wrap">
+            <span class="text-2xl font-extrabold tabular-nums tracking-tight leading-none" style="color:${isEmpty ? 'var(--muted-foreground)' : 'var(--foreground)'}">${isEmpty ? '—' : displayLvl}</span>
+            <span class="text-xs font-bold text-[var(--muted-foreground)] leading-none">/ 5</span>
+            <span class="text-[10.5px] font-bold leading-none ml-1 truncate" style="color:${color}">${isEmpty ? (uk ? 'Оберіть настрій нижче' : 'Pick mood below') : (uk ? theme.subUk : theme.subEn)}</span>
+          </div>
         </div>
+        ${renderGearCustomizePill('mood', '#b8cc72')}
+      </div>
+      <div class="flex-1 min-h-0 w-full flex items-center justify-center">
+        ${renderMoodCharacterSvg(displayLvl, displayColors, displayLvl, isEmpty ? false : theme.sparkles)}
+      </div>
+      <div class="w-full space-y-1 shrink-0">
+        <div class="flex items-center justify-between gap-1 text-[9.5px] font-semibold text-[var(--muted-foreground)] tabular-nums">
+          <div class="flex items-center gap-1">
+            ${displayColors.slice(-5).map(col => `<span class="w-2 h-2 rounded-full inline-block" style="background:${col}"></span>`).join('') || `<span>0 ${uk ? 'записів' : 'entries'}</span>`}
+          </div>
+          <span class="font-bold truncate" style="color:${color}">${countText}</span>
+        </div>
+        <div class="h-1.5 w-full rounded-full transition-all" style="background:${barBg}"></div>
       </div>`;
   }
 
@@ -758,62 +785,55 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
     const d = (ui.bpDia === null || ui.bpDia === undefined || ui.bpDia === '') ? null : Number(ui.bpDia);
     const p = (ui.bpPulse === null || ui.bpPulse === undefined || ui.bpPulse === '') ? null : Number(ui.bpPulse);
     const leftOn = ui.bpContext.includes('left') || !ui.bpContext.includes('right');
+    const v32Wrap = isWidgetPage ? 'flex-1 min-h-0 flex flex-col justify-between gap-1.5 text-xs' : 'space-y-2.5 text-xs';
 
     return `
-      <div class="${wrapCls}">
-        <!-- Glass BP Monitor Hero Stage -->
-        <div id="qa-hero-stage" class="v2-hero-stage p-3 flex items-center justify-between gap-2">${renderQaHeroStage('bp')}</div>
+      <div class="${v32Wrap}">
+        <div id="qa-hero-stage" class="v32-hero-stage ${isWidgetPage ? 'flex-1 min-h-0' : 'min-h-[240px]'} px-3 py-2 flex flex-col items-center justify-between gap-1 relative overflow-hidden">${renderQaHeroStage('bp')}</div>
 
-        <!-- Quick Presets -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-[11px]">
-            <span class="font-semibold text-[var(--muted-foreground)]">${uk ? 'Швидкий вибір' : 'Quick select'}</span>
-            ${renderCustomizeLink('bp', '#b8cc72')}
-          </div>
-          <div class="grid grid-cols-3 gap-2">
+        <div class="space-y-1 shrink-0">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)]">${uk ? 'Швидкий вибір' : 'Quick select'}</div>
+          <div class="grid grid-cols-3 gap-1.5 text-xs font-bold tabular-nums">
             ${(es.bp.presets || [{ s: 100, d: 65, p: 66 }, { s: 120, d: 80, p: 72 }, { s: 145, d: 95, p: 84 }]).map(pr => {
               const pc = pr.c || ((pr.s < 100 || pr.d < 60) ? '#38bdf8' : (pr.s >= 140 || pr.d >= 90) ? '#ef4444' : (pr.s >= 130 || pr.d >= 85) ? '#fbbf24' : '#b8cc72');
               const on = !isEmpty && Math.abs(s - pr.s) <= 3;
-              return `<button type="button" data-action="qa-bp-preset" data-sys="${pr.s}" data-dia="${pr.d}" data-pulse="${pr.p || 72}" class="py-2 rounded-2xl border text-xs font-extrabold tabular-nums cursor-pointer transition"
+              return `<button type="button" data-action="qa-bp-preset" data-sys="${pr.s}" data-dia="${pr.d}" data-pulse="${pr.p || 72}" class="py-1.5 rounded-xl border text-center cursor-pointer transition-all active:scale-95"
                 style="${on ? `background:${pc}24;border-color:${pc};color:var(--foreground)` : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">${pr.s}/${pr.d}</button>`;
             }).join('')}
           </div>
         </div>
 
-        <!-- 3-Col SYS / DIA / Pulse Steppers -->
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-3 gap-1.5 shrink-0">
           ${[
-            { id: 'qa-bp-sys', field: 'sys', lbl: uk ? 'Верхній (SYS)' : 'SYS', val: s === null ? '' : s, ph: '120', step: 2 },
-            { id: 'qa-bp-dia', field: 'dia', lbl: uk ? 'Нижній (DIA)' : 'DIA', val: d === null ? '' : d, ph: '80', step: 2 },
-            { id: 'qa-bp-pulse', field: 'pulse', lbl: uk ? 'Пульс' : 'Pulse', val: p === null ? '' : p, ph: '72', step: 1 }
+            { id: 'qa-bp-sys', field: 'sys', lbl: uk ? 'Верхній (SYS)' : 'SYS', val: s === null ? '' : s, step: 2 },
+            { id: 'qa-bp-dia', field: 'dia', lbl: uk ? 'Нижній (DIA)' : 'DIA', val: d === null ? '' : d, step: 2 },
+            { id: 'qa-bp-pulse', field: 'pulse', lbl: uk ? 'Пульс' : 'Pulse', val: p === null ? '' : p, step: 1 }
           ].map(f => `
             <div class="space-y-1 min-w-0">
-              <div class="text-[10px] font-semibold text-[var(--muted-foreground)] truncate">${f.lbl}</div>
-              <div class="h-[42px] px-1 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-0.5">
-                <button type="button" data-action="qa-bp-step" data-field="${f.field}" data-delta="-${f.step}" class="w-6 h-7 rounded-lg bg-[var(--card)] inline-flex items-center justify-center text-xs font-bold cursor-pointer shrink-0">−</button>
-                <input id="${f.id}" type="number" value="${f.val}" placeholder="${f.ph}" class="w-full text-center font-extrabold text-xs sm:text-sm bg-transparent tabular-nums focus:outline-none min-w-0" />
-                <button type="button" data-action="qa-bp-step" data-field="${f.field}" data-delta="${f.step}" class="w-6 h-7 rounded-lg bg-[var(--card)] inline-flex items-center justify-center text-xs font-bold cursor-pointer shrink-0">+</button>
+              <div class="text-[10.5px] font-semibold text-[var(--muted-foreground)] truncate">${f.lbl}</div>
+              <div class="min-h-[36px] px-1 py-0.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-0.5">
+                <button type="button" data-action="qa-bp-step" data-field="${f.field}" data-delta="-${f.step}" class="w-6 h-6 rounded-lg bg-[var(--card)] border border-[var(--border)] inline-flex items-center justify-center text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer shrink-0">−</button>
+                <input id="${f.id}" type="number" value="${f.val}" placeholder="—" class="w-full text-center font-extrabold text-xs sm:text-sm bg-transparent tabular-nums text-[var(--foreground)] focus:outline-none min-w-0" />
+                <button type="button" data-action="qa-bp-step" data-field="${f.field}" data-delta="${f.step}" class="w-6 h-6 rounded-lg bg-[var(--card)] border border-[var(--border)] inline-flex items-center justify-center text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer shrink-0">+</button>
               </div>
             </div>`).join('')}
         </div>
 
-        <!-- Arm Segmented + Time -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="space-y-1 min-w-0">
-            <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${uk ? 'Рука' : 'Arm'}</div>
-            <div class="h-[42px] p-1 rounded-2xl bg-[var(--background)] border border-[var(--border)] grid grid-cols-2 gap-1 text-xs font-bold">
-              <button type="button" data-action="qa-bp-arm" data-arm="left" class="rounded-xl cursor-pointer transition ${leftOn ? 'bg-[#26262a] text-white' : 'text-[var(--muted-foreground)]'}">${uk ? 'Ліва' : 'Left'}</button>
-              <button type="button" data-action="qa-bp-arm" data-arm="right" class="rounded-xl cursor-pointer transition ${!leftOn ? 'bg-[#26262a] text-white' : 'text-[var(--muted-foreground)]'}">${uk ? 'Права' : 'Right'}</button>
-            </div>
+        <div class="space-y-1 shrink-0">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-[var(--muted-foreground)]">${uk ? 'Рука' : 'Arm'}</span>
+            ${rank >= 4 ? `
+              <button type="button" data-action="qa-bp-toggle-med" aria-pressed="${ui.bpMedTaken ? 'true' : 'false'}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10.5px] font-bold cursor-pointer transition-all active:scale-95 shrink-0"
+                style="${ui.bpMedTaken ? 'background:rgba(239,68,68,0.18);border-color:#ef4444;color:var(--foreground)' : 'background:var(--background);border-color:var(--border);color:var(--muted-foreground)'}">
+                <span>💊 ${uk ? 'Ліки' : 'Meds'}</span>
+              </button>
+            ` : ''}
           </div>
-          ${renderTimePill(uk)}
+          <div class="p-1 rounded-2xl bg-[var(--background)] border border-[var(--border)] grid grid-cols-2 gap-1 text-xs font-bold">
+            <button type="button" data-action="qa-bp-arm" data-arm="left" class="py-1.5 rounded-xl cursor-pointer transition ${leftOn ? 'bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] shadow-sm' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">${uk ? 'Ліва' : 'Left'}</button>
+            <button type="button" data-action="qa-bp-arm" data-arm="right" class="py-1.5 rounded-xl cursor-pointer transition ${!leftOn ? 'bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] shadow-sm' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">${uk ? 'Права' : 'Right'}</button>
+          </div>
         </div>
-        ${rank >= 4 ? `
-          <label class="flex items-center gap-2 text-[11px] font-medium cursor-pointer px-1">
-            <input id="qa-bp-med" type="checkbox" ${ui.bpMedTaken ? 'checked' : ''} class="accent-[#ef4444]" />
-            <span>💊 ${tr('tookBpMed')}</span>
-          </label>
-        ` : ''}
       </div>`;
   }
 
@@ -829,49 +849,40 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
       Math.min(WEIGHT_MAX_KG, Math.round((tgt + 14) * 10) / 10)
     ];
     const fastingOn = !ui.weightContext.includes('afterMeal');
+    const v32Wrap = isWidgetPage ? 'flex-1 min-h-0 flex flex-col justify-between gap-1.5 text-xs' : 'space-y-2.5 text-xs';
 
     return `
-      <div class="${wrapCls}">
-        <!-- Glass Scale Hero Stage -->
-        <div id="qa-hero-stage" class="v2-hero-stage p-3 flex items-center justify-between gap-2">${renderQaHeroStage('weight')}</div>
+      <div class="${v32Wrap}">
+        <div id="qa-hero-stage" class="v32-hero-stage ${isWidgetPage ? 'flex-1 min-h-0' : 'min-h-[240px]'} px-3 py-2 flex flex-col items-center justify-between gap-1 relative overflow-hidden">${renderQaHeroStage('weight')}</div>
 
-        <!-- Quick Presets -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-[11px]">
-            <span class="font-semibold text-[var(--muted-foreground)]">${uk ? 'Швидкий вибір' : 'Quick select'}</span>
-            ${renderCustomizeLink('weight', '#b8cc72')}
-          </div>
-          <div class="grid grid-cols-3 gap-2">
+        <div class="space-y-1 shrink-0">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)]">${uk ? 'Швидкий вибір' : 'Quick select'}</div>
+          <div class="grid grid-cols-3 gap-1.5 text-xs font-bold tabular-nums">
             ${presets.map((pv, i) => {
               const on = !isEmpty && (customWP ? Math.abs(w - pv) < 0.05 : i === 1);
-              return `<button type="button" data-action="qa-weight-set" data-weight="${pv}" class="py-2 rounded-2xl border text-xs font-extrabold tabular-nums cursor-pointer transition"
+              return `<button type="button" data-action="qa-weight-set" data-weight="${pv}" class="py-1.5 rounded-xl border text-center cursor-pointer transition-all active:scale-95"
                 style="${on ? `background:${color}24;border-color:${color};color:var(--foreground)` : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">${Number(pv).toFixed(1)} ${tr('kgUnit')}</button>`;
             }).join('')}
           </div>
         </div>
 
-        <!-- 5-Part Exact Weight Stepper (1–635 kg) -->
-        <div class="space-y-1">
-          <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${uk ? 'Точне значення (кг)' : 'Exact weight (kg)'}</div>
-          <div class="h-[44px] px-1.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-1">
-            <button type="button" data-action="qa-weight-step" data-delta="-1" class="px-2.5 h-8 rounded-xl bg-[var(--card)] text-[11px] font-extrabold tabular-nums cursor-pointer">−1</button>
-            <button type="button" data-action="qa-weight-step" data-delta="-0.1" class="px-2.5 h-8 rounded-xl bg-[var(--card)] text-[11px] font-extrabold tabular-nums cursor-pointer">−0.1</button>
-            <input id="qa-weight-kg" type="number" step="0.1" min="${WEIGHT_MIN_KG}" max="${WEIGHT_MAX_KG}" value="${isEmpty ? '' : w.toFixed(1)}" placeholder="${tgt.toFixed(1)}" class="w-full text-center font-extrabold text-sm bg-transparent tabular-nums focus:outline-none min-w-0" />
-            <button type="button" data-action="qa-weight-step" data-delta="0.1" class="px-2.5 h-8 rounded-xl bg-[var(--card)] text-[11px] font-extrabold tabular-nums cursor-pointer">+0.1</button>
-            <button type="button" data-action="qa-weight-step" data-delta="1" class="px-2.5 h-8 rounded-xl bg-[var(--card)] text-[11px] font-extrabold tabular-nums cursor-pointer">+1</button>
+        <div class="space-y-1 shrink-0">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)]">${uk ? 'Точне значення (кг)' : 'Exact weight (kg)'}</div>
+          <div class="min-h-[38px] px-1.5 py-0.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-1">
+            <button type="button" data-action="qa-weight-step" data-delta="-1" class="px-2.5 h-7 rounded-xl bg-[var(--card)] border border-[var(--border)] text-[11px] font-extrabold tabular-nums text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer active:scale-95">−1</button>
+            <button type="button" data-action="qa-weight-step" data-delta="-0.1" class="px-2.5 h-7 rounded-xl bg-[var(--card)] border border-[var(--border)] text-[11px] font-extrabold tabular-nums text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer active:scale-95">−0.1</button>
+            <input id="qa-weight-kg" type="number" step="0.1" min="${WEIGHT_MIN_KG}" max="${WEIGHT_MAX_KG}" value="${isEmpty ? '' : w.toFixed(1)}" placeholder="—" class="w-full text-center font-extrabold text-sm bg-transparent tabular-nums text-[var(--foreground)] focus:outline-none min-w-0" />
+            <button type="button" data-action="qa-weight-step" data-delta="0.1" class="px-2.5 h-7 rounded-xl bg-[var(--card)] border border-[var(--border)] text-[11px] font-extrabold tabular-nums text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer active:scale-95">+0.1</button>
+            <button type="button" data-action="qa-weight-step" data-delta="1" class="px-2.5 h-7 rounded-xl bg-[var(--card)] border border-[var(--border)] text-[11px] font-extrabold tabular-nums text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer active:scale-95">+1</button>
           </div>
         </div>
 
-        <!-- Condition + Time -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="space-y-1 min-w-0">
-            <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${uk ? 'Умови' : 'Condition'}</div>
-            <div class="h-[42px] p-1 rounded-2xl bg-[var(--background)] border border-[var(--border)] grid grid-cols-2 gap-1 text-[11px] font-bold">
-              <button type="button" data-action="qa-weight-cond" data-cond="fasting" class="rounded-xl cursor-pointer transition ${fastingOn ? 'bg-[#26262a] text-white' : 'text-[var(--muted-foreground)]'}">${uk ? 'Натще' : 'Fasting'}</button>
-              <button type="button" data-action="qa-weight-cond" data-cond="afterMeal" class="rounded-xl cursor-pointer transition ${!fastingOn ? 'bg-[#26262a] text-white' : 'text-[var(--muted-foreground)]'}">${uk ? 'Після їжі' : 'After meal'}</button>
-            </div>
+        <div class="space-y-1 shrink-0">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)]">${uk ? 'Умови' : 'Condition'}</div>
+          <div class="p-1 rounded-2xl bg-[var(--background)] border border-[var(--border)] grid grid-cols-2 gap-1 text-xs font-bold">
+            <button type="button" data-action="qa-weight-cond" data-cond="fasting" class="py-1.5 rounded-xl cursor-pointer transition ${fastingOn ? 'bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] shadow-sm' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">${uk ? 'Натще' : 'Fasting'}</button>
+            <button type="button" data-action="qa-weight-cond" data-cond="afterMeal" class="py-1.5 rounded-xl cursor-pointer transition ${!fastingOn ? 'bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] shadow-sm' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">${uk ? 'Після їжі' : 'After meal'}</button>
           </div>
-          ${renderTimePill(uk)}
         </div>
       </div>`;
   }
@@ -881,58 +892,49 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
     const v = isEmpty ? null : Math.max(50, Math.min(100, Math.round(Number(ui.spo2Val))));
     const p = (ui.spo2Pulse === null || ui.spo2Pulse === undefined || ui.spo2Pulse === '') ? null : Math.max(30, Math.min(220, Math.round(Number(ui.spo2Pulse))));
     const restOn = !ui.spo2Context.includes('activity');
+    const v32Wrap = isWidgetPage ? 'flex-1 min-h-0 flex flex-col justify-between gap-1.5 text-xs' : 'space-y-2.5 text-xs';
 
     return `
-      <div class="${wrapCls}">
-        <!-- Glass Pulse Oximeter Hero Stage -->
-        <div id="qa-hero-stage" class="v2-hero-stage p-3 flex items-center justify-between gap-2">${renderQaHeroStage('spo2')}</div>
+      <div class="${v32Wrap}">
+        <div id="qa-hero-stage" class="v32-hero-stage ${isWidgetPage ? 'flex-1 min-h-0' : 'min-h-[240px]'} px-3 py-2 flex flex-col items-center justify-between gap-1 relative overflow-hidden">${renderQaHeroStage('spo2')}</div>
 
-        <!-- Quick Presets -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-[11px]">
-            <span class="font-semibold text-[var(--muted-foreground)]">${uk ? 'Швидкий вибір' : 'Quick select'}</span>
-            ${renderCustomizeLink('spo2', '#b8cc72')}
-          </div>
-          <div class="grid grid-cols-3 gap-2">
+        <div class="space-y-1 shrink-0">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)]">${uk ? 'Швидкий вибір' : 'Quick select'}</div>
+          <div class="grid grid-cols-3 gap-1.5 text-xs font-bold tabular-nums">
             ${(es.spo2.presets || [92, 96, 98]).map(pv => {
               const on = !isEmpty && v === pv;
               const pc = pv <= 94 ? '#fbbf24' : '#b8cc72';
-              return `<button type="button" data-action="qa-spo2-preset" data-val="${pv}" class="py-2 rounded-2xl border text-xs font-extrabold tabular-nums cursor-pointer transition"
+              return `<button type="button" data-action="qa-spo2-preset" data-val="${pv}" class="py-1.5 rounded-xl border text-center cursor-pointer transition-all active:scale-95"
                 style="${on ? `background:${pc}24;border-color:${pc};color:var(--foreground)` : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">${pv}%</button>`;
             }).join('')}
           </div>
         </div>
 
-        <!-- 2-Col SpO2 & Pulse Steppers -->
-        <div class="grid grid-cols-2 gap-2.5">
+        <div class="grid grid-cols-2 gap-2 shrink-0">
           <div class="space-y-1 min-w-0">
-            <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${uk ? 'Сатурація (%)' : 'SpO₂ (%)'}</div>
-            <div class="h-[42px] px-1.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-1">
-              <button type="button" data-action="qa-spo2-step" data-delta="-1" class="w-8 h-8 rounded-xl bg-[var(--card)] inline-flex items-center justify-center text-sm font-bold cursor-pointer">−</button>
-              <input id="qa-spo2-val" type="number" min="50" max="100" value="${isEmpty ? '' : v}" placeholder="98" class="w-full text-center font-extrabold text-sm bg-transparent tabular-nums focus:outline-none" />
-              <button type="button" data-action="qa-spo2-step" data-delta="1" class="w-8 h-8 rounded-xl bg-[var(--card)] inline-flex items-center justify-center text-sm font-bold cursor-pointer">+</button>
+            <div class="text-xs font-semibold text-[var(--muted-foreground)]">${uk ? 'Сатурація (%)' : 'SpO₂ (%)'}</div>
+            <div class="min-h-[38px] px-1.5 py-0.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-1">
+              <button type="button" data-action="qa-spo2-step" data-delta="-1" class="w-7 h-7 rounded-xl bg-[var(--card)] border border-[var(--border)] inline-flex items-center justify-center text-sm font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer active:scale-95">−</button>
+              <input id="qa-spo2-val" type="number" min="50" max="100" value="${isEmpty ? '' : v}" placeholder="—" class="w-full text-center font-extrabold text-sm bg-transparent tabular-nums text-[var(--foreground)] focus:outline-none min-w-0" />
+              <button type="button" data-action="qa-spo2-step" data-delta="1" class="w-7 h-7 rounded-xl bg-[var(--card)] border border-[var(--border)] inline-flex items-center justify-center text-sm font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer active:scale-95">+</button>
             </div>
           </div>
           <div class="space-y-1 min-w-0">
-            <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${uk ? 'Пульс (уд/хв)' : 'Pulse (bpm)'}</div>
-            <div class="h-[42px] px-1.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-1">
-              <button type="button" data-action="qa-spo2-pulse-step" data-delta="-1" class="w-8 h-8 rounded-xl bg-[var(--card)] inline-flex items-center justify-center text-sm font-bold cursor-pointer">−</button>
-              <input id="qa-spo2-pulse" type="number" min="30" max="220" value="${p === null ? '' : p}" placeholder="72" class="w-full text-center font-extrabold text-sm bg-transparent tabular-nums focus:outline-none" />
-              <button type="button" data-action="qa-spo2-pulse-step" data-delta="1" class="w-8 h-8 rounded-xl bg-[var(--card)] inline-flex items-center justify-center text-sm font-bold cursor-pointer">+</button>
+            <div class="text-xs font-semibold text-[var(--muted-foreground)]">${uk ? 'Пульс (уд/хв)' : 'Pulse (bpm)'}</div>
+            <div class="min-h-[38px] px-1.5 py-0.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-1">
+              <button type="button" data-action="qa-spo2-pulse-step" data-delta="-1" class="w-7 h-7 rounded-xl bg-[var(--card)] border border-[var(--border)] inline-flex items-center justify-center text-sm font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer active:scale-95">−</button>
+              <input id="qa-spo2-pulse" type="number" min="30" max="220" value="${p === null ? '' : p}" placeholder="—" class="w-full text-center font-extrabold text-sm bg-transparent tabular-nums text-[var(--foreground)] focus:outline-none min-w-0" />
+              <button type="button" data-action="qa-spo2-pulse-step" data-delta="1" class="w-7 h-7 rounded-xl bg-[var(--card)] border border-[var(--border)] inline-flex items-center justify-center text-sm font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer active:scale-95">+</button>
             </div>
           </div>
         </div>
 
-        <!-- Condition + Time -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="space-y-1 min-w-0">
-            <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${uk ? 'Стан' : 'State'}</div>
-            <div class="h-[42px] p-1 rounded-2xl bg-[var(--background)] border border-[var(--border)] grid grid-cols-2 gap-1 text-[11px] font-bold">
-              <button type="button" data-action="qa-spo2-cond" data-cond="rest" class="rounded-xl cursor-pointer transition ${restOn ? 'bg-[#26262a] text-white' : 'text-[var(--muted-foreground)]'}">${uk ? 'Спокій' : 'Rest'}</button>
-              <button type="button" data-action="qa-spo2-cond" data-cond="activity" class="rounded-xl cursor-pointer transition ${!restOn ? 'bg-[#26262a] text-white' : 'text-[var(--muted-foreground)]'}">${uk ? 'Активність' : 'Active'}</button>
-            </div>
+        <div class="space-y-1 shrink-0">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)]">${uk ? 'Стан' : 'State'}</div>
+          <div class="p-1 rounded-2xl bg-[var(--background)] border border-[var(--border)] grid grid-cols-2 gap-1 text-xs font-bold">
+            <button type="button" data-action="qa-spo2-cond" data-cond="rest" class="py-1.5 rounded-xl cursor-pointer transition ${restOn ? 'bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] shadow-sm' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">${uk ? 'Спокій' : 'Rest'}</button>
+            <button type="button" data-action="qa-spo2-cond" data-cond="activity" class="py-1.5 rounded-xl cursor-pointer transition ${!restOn ? 'bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] shadow-sm' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">${uk ? 'Активність' : 'Active'}</button>
           </div>
-          ${renderTimePill(uk)}
         </div>
       </div>`;
   }
@@ -945,109 +947,96 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
     const plateLimit = Math.max(100, Math.round(Number(es.food.plateLimit) || 1000));
     const kcalPresets = es.food.kcalPresets || [0, 200, 450, 750, 1150];
     const color = k <= 0 ? '#9a9aa3' : k > plateLimit ? '#ef4444' : k > Math.round(plateLimit * 0.7) ? '#fbbf24' : k < Math.round(plateLimit * 0.25) ? '#38bdf8' : '#b8cc72';
-    const label = k <= 0 ? (uk ? 'Порожня тарілка' : 'Empty plate')
-      : k > plateLimit ? (uk ? `Перевищено (>${plateLimit})` : `Over (>${plateLimit})`)
-      : k > Math.round(plateLimit * 0.7) ? (uk ? 'Ситно' : 'Hearty')
-      : k < Math.round(plateLimit * 0.25) ? (uk ? 'Легко' : 'Light')
-      : (uk ? 'Збалансовано' : 'Balanced');
     const localMatches = ui.foodShowSearch ? searchLocalFoods(ui.foodQuery) : [];
     const yestFoods = ui.foodShowSearch ? getDayEntries(addDays(ui.selectedDate, -1)).filter(e => e.category === 'food') : [];
+    const v32Wrap = isWidgetPage ? 'flex-1 min-h-0 flex flex-col justify-between gap-1.5 text-xs' : 'space-y-2.5 text-xs';
 
     return `
-      <div class="${wrapCls}">
-        <!-- Glass Food Plate Hero Stage -->
-        <div id="qa-hero-stage" class="v2-hero-stage p-3 flex items-center justify-between gap-2">${renderQaHeroStage('food')}</div>
+      <div class="${v32Wrap}">
+        <div id="qa-hero-stage" class="v32-hero-stage ${isWidgetPage ? 'flex-1 min-h-0' : 'min-h-[205px]'} px-3 py-2 flex flex-col items-center justify-between gap-1 relative overflow-hidden">${renderQaHeroStage('food')}</div>
 
-        <!-- Quick Kcal Presets -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between gap-2 text-[11px]">
-            <span class="font-semibold text-[var(--muted-foreground)]">${uk ? 'Швидкий вибір' : 'Quick select'}</span>
-            ${renderCustomizeLink('food', '#b8cc72')}
+        <div class="space-y-1 shrink-0">
+          <div class="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--muted-foreground)]">
+            <span>${uk ? 'Швидкий вибір' : 'Quick select'}</span>
+            <span class="text-[10px] text-[#b8cc72] font-bold">&gt;${plateLimit} ${tr('kcal')} → ${uk ? 'червона тарілка' : 'red plate'}</span>
           </div>
-          <div class="grid ${kcalPresets.length <= 3 ? 'grid-cols-3' : kcalPresets.length === 4 ? 'grid-cols-4' : 'grid-cols-5'} gap-1.5">
+          <div class="grid ${kcalPresets.length <= 3 ? 'grid-cols-3' : kcalPresets.length === 4 ? 'grid-cols-4' : 'grid-cols-5'} gap-1.5 text-[11px] font-bold tabular-nums">
             ${kcalPresets.map(v => {
               const on = k > 0 && Math.abs(k - v) <= 35;
-              return `<button type="button" data-action="qa-food-kcal" data-kcal="${v}" class="py-2 rounded-xl border text-xs font-extrabold tabular-nums cursor-pointer transition"
+              return `<button type="button" data-action="qa-food-kcal" data-kcal="${v}" class="py-1 rounded-xl border text-center cursor-pointer transition-all active:scale-95"
                 style="${on ? `background:${color}24;border-color:${color};color:var(--foreground)` : 'background:var(--background);border-color:var(--border);color:var(--foreground)'}">${v}</button>`;
             }).join('')}
           </div>
         </div>
 
-        <!-- 3 Macro Steppers (Protein, Carbs, Fiber) -->
-        <div class="grid grid-cols-3 gap-1.5">
+        <div class="grid grid-cols-3 gap-1.5 text-[11px] shrink-0">
           ${[
-            { key: 'protein', lbl: uk ? 'Білки' : 'Protein', sub: uk ? 'Яйце' : 'Egg', col: '#f43f5e', val: p, step: 5 },
-            { key: 'carbs', lbl: uk ? 'Вугл.' : 'Carbs', sub: uk ? 'Хліб' : 'Bread', col: '#f59e0b', val: c, step: 10 },
-            { key: 'fiber', lbl: uk ? 'Клітк.' : 'Fiber', sub: uk ? 'Зелень' : 'Greens', col: '#84cc16', val: fib, step: 2 }
+            { key: 'protein', lbl: uk ? 'Білки' : 'Protein', sub: uk ? 'Яйце' : 'Egg', col: '#fb7185', val: p, step: 5 },
+            { key: 'carbs', lbl: uk ? 'Вугл.' : 'Carbs', sub: uk ? 'Хліб' : 'Bread', col: '#fbbf24', val: c, step: 10 },
+            { key: 'fiber', lbl: uk ? 'Клітк.' : 'Fiber', sub: uk ? 'Зелень' : 'Greens', col: '#b8cc72', val: fib, step: 2 }
           ].map(m => `
-            <div class="p-2 rounded-2xl bg-[var(--background)] border border-[var(--border)] space-y-1">
-              <div class="flex items-center justify-between text-[10px]">
-                <span class="text-[var(--muted-foreground)] font-semibold">${m.lbl}</span>
+            <div class="px-2 py-1 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+              <div class="flex items-center justify-between text-[10px] text-[var(--muted-foreground)] font-semibold">
+                <span>${m.lbl}</span>
                 <span class="font-bold" style="color:${m.col}">${m.sub}</span>
               </div>
-              <div class="flex items-center justify-between gap-0.5">
-                <button type="button" data-action="qa-food-macro-step" data-macro="${m.key}" data-delta="-${m.step}" class="w-6 h-6 rounded-lg bg-[var(--card)] inline-flex items-center justify-center text-xs font-bold cursor-pointer">−</button>
-                <span id="qa-food-val-${m.key}" class="text-xs font-extrabold tabular-nums">${m.val}${uk ? 'г' : 'g'}</span>
-                <button type="button" data-action="qa-food-macro-step" data-macro="${m.key}" data-delta="${m.step}" class="w-6 h-6 rounded-lg bg-[var(--card)] inline-flex items-center justify-center text-xs font-bold cursor-pointer">+</button>
+              <div class="flex items-center justify-between mt-0.5">
+                <button type="button" data-action="qa-food-macro-step" data-macro="${m.key}" data-delta="-${m.step}" class="w-5 h-5 rounded-md bg-[var(--card)] border border-[var(--border)] inline-flex items-center justify-center text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">−</button>
+                <span id="qa-food-val-${m.key}" class="font-extrabold tabular-nums text-[var(--foreground)]">${m.val}${uk ? 'г' : 'g'}</span>
+                <button type="button" data-action="qa-food-macro-step" data-macro="${m.key}" data-delta="${m.step}" class="w-5 h-5 rounded-md bg-[var(--card)] border border-[var(--border)] inline-flex items-center justify-center text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">+</button>
               </div>
             </div>`).join('')}
         </div>
 
-        <!-- 5-Part Grams Stepper -->
-        <div class="space-y-1">
-          <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${tr('gramsLabel')}</div>
-          <div class="h-[42px] px-1.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-1">
-            <button type="button" data-action="qa-food-grams-step" data-delta="-100" class="px-2 h-8 rounded-xl bg-[var(--card)] text-[11px] font-extrabold tabular-nums cursor-pointer">−100</button>
-            <button type="button" data-action="qa-food-grams-step" data-delta="-25" class="px-2 h-8 rounded-xl bg-[var(--card)] text-[11px] font-extrabold tabular-nums cursor-pointer">−25</button>
+        <div class="text-xs shrink-0">
+          <div class="min-h-[36px] px-2 py-0.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-1.5">
+            <button type="button" data-action="qa-food-grams-step" data-delta="-100" class="px-2 h-7 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold tabular-nums text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer active:scale-95">−100</button>
+            <button type="button" data-action="qa-food-grams-step" data-delta="-25" class="px-2 h-7 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold tabular-nums text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer active:scale-95">−25</button>
             <div class="flex-1 min-w-0 flex items-center justify-center gap-0.5">
-              <input id="qa-food-grams" type="number" min="0" max="5000" value="${Math.max(0, Math.round(Number(ui.foodGrams) || 0))}" class="w-14 sm:w-16 text-center font-extrabold text-sm bg-transparent tabular-nums focus:outline-none min-w-0" aria-label="${tr('gramsLabel')}" />
+              <input id="qa-food-grams" type="number" min="0" max="5000" value="${Math.max(0, Math.round(Number(ui.foodGrams) || 0))}" class="w-12 sm:w-14 text-center font-extrabold text-sm bg-transparent tabular-nums text-[var(--foreground)] focus:outline-none min-w-0" aria-label="${tr('gramsLabel')}" />
               <span class="text-xs font-bold text-[var(--muted-foreground)] shrink-0">${uk ? 'г' : 'g'}</span>
             </div>
-            <button type="button" data-action="qa-food-grams-step" data-delta="25" class="px-2 h-8 rounded-xl bg-[var(--card)] text-[11px] font-extrabold tabular-nums cursor-pointer">+25</button>
-            <button type="button" data-action="qa-food-grams-step" data-delta="100" class="px-2 h-8 rounded-xl bg-[var(--card)] text-[11px] font-extrabold tabular-nums cursor-pointer">+100</button>
+            <button type="button" data-action="qa-food-grams-step" data-delta="25" class="px-2 h-7 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold tabular-nums text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer active:scale-95">+25</button>
+            <button type="button" data-action="qa-food-grams-step" data-delta="100" class="px-2 h-7 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-bold tabular-nums text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer active:scale-95">+100</button>
           </div>
         </div>
 
-        <!-- Meal Slot + Time -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="space-y-1 min-w-0">
-            <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${tr('mealSlotLabel')}</div>
-            <div class="h-[42px] p-1 rounded-2xl bg-[var(--background)] border border-[var(--border)] grid grid-cols-3 gap-0.5 text-[11px] font-bold">
-              ${[
-                { id: 'breakfast', uk: 'Снід.', en: 'Brkf' },
-                { id: 'lunch', uk: 'Обід', en: 'Lunch' },
-                { id: 'dinner', uk: 'Веч.', en: 'Din.' }
-              ].map(s => `<button type="button" data-action="qa-meal-slot" data-slot="${s.id}" class="rounded-xl cursor-pointer transition ${ui.foodMealSlot === s.id ? 'bg-[#26262a] text-white' : 'text-[var(--muted-foreground)]'}">${uk ? s.uk : s.en}</button>`).join('')}
-            </div>
-          </div>
-          ${renderTimePill(uk)}
-        </div>
-
-        ${rank >= 3 ? `
-          <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <button type="button" data-action="qa-food-toggle-search" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--background)] border border-[var(--border)] text-[11px] font-semibold cursor-pointer hover:opacity-85">
-                ${ICO.search}<span>${ui.foodShowSearch ? (uk ? 'Сховати базу страв' : 'Hide food DB') : (uk ? 'База страв / Open Food Facts' : 'Food DB / Open Food Facts')}</span>
-              </button>
-              <button type="button" data-action="open-recipe" class="px-3 py-1.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold cursor-pointer">${tr('createRecipe')}</button>
-            </div>
-            ${ui.foodShowSearch ? `
-              <div class="p-3 rounded-2xl bg-[var(--background)] border border-[var(--border)] space-y-2">
-                ${yestFoods.length > 0 ? `
-                  <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                    <span class="text-[10px] text-[var(--muted-foreground)] shrink-0">↻</span>
-                    ${yestFoods.slice(0, 4).map(yf => `<button type="button" data-action="repeat-food" data-id="${yf.id}" class="px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[11px] whitespace-nowrap cursor-pointer">${esc(yf.foodName)}</button>`).join('')}
-                  </div>` : ''}
-                <div class="flex gap-1.5">
-                  <input id="qa-food-search" type="text" value="${esc(ui.foodQuery)}" placeholder="${tr('foodSearchPh')}" class="flex-1 px-3 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs focus:outline-none" />
-                  <button type="button" data-action="search-off-api" class="px-3 py-1.5 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold cursor-pointer">API</button>
-                </div>
-                <div class="max-h-36 overflow-y-auto space-y-1">
-                  ${ui.foodApiResults.map((f, idx) => `<button type="button" data-action="pick-api-food" data-idx="${idx}" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] flex items-center justify-between text-left text-[11px] cursor-pointer"><span class="truncate">🌐 ${esc(f.uk)}</span><span class="tabular-nums shrink-0">${f.kcal}</span></button>`).join('')}
-                  ${localMatches.slice(0, 12).map(f => `<button type="button" data-action="pick-local-food" data-id="${f.id}" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] flex items-center justify-between text-left text-[11px] cursor-pointer"><span class="truncate">${esc(uk ? f.uk : f.en)}</span><span class="tabular-nums shrink-0">${f.kcal} ${tr('kcal')}</span></button>`).join('')}
-                </div>
+        <div class="space-y-1 shrink-0">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-[var(--muted-foreground)] font-medium">${tr('mealSlotLabel')}</span>
+            ${rank >= 3 ? `
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-action="qa-food-toggle-search" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--border)] text-[10.5px] font-bold cursor-pointer hover:opacity-85">
+                  ${ICO.search}<span>${uk ? 'База' : 'DB'}</span>
+                </button>
+                <button type="button" data-action="open-recipe" class="px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[10.5px] font-bold cursor-pointer">+ ${uk ? 'Рецепт' : 'Recipe'}</button>
               </div>
             ` : ''}
+          </div>
+          <div class="p-1 rounded-2xl bg-[var(--background)] border border-[var(--border)] grid grid-cols-3 gap-1 text-[10.5px] font-bold">
+            ${[
+              { id: 'breakfast', uk: 'Снід.', en: 'Brkf' },
+              { id: 'lunch', uk: 'Обід', en: 'Lunch' },
+              { id: 'dinner', uk: 'Веч.', en: 'Din.' }
+            ].map(s => `<button type="button" data-action="qa-meal-slot" data-slot="${s.id}" class="py-1.5 rounded-xl cursor-pointer transition ${ui.foodMealSlot === s.id ? 'bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] shadow-sm' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">${uk ? s.uk : s.en}</button>`).join('')}
+          </div>
+        </div>
+
+        ${rank >= 3 && ui.foodShowSearch ? `
+          <div class="p-2.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] space-y-2 shrink-0">
+            ${yestFoods.length > 0 ? `
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                <span class="text-[10px] text-[var(--muted-foreground)] shrink-0">↻</span>
+                ${yestFoods.slice(0, 4).map(yf => `<button type="button" data-action="repeat-food" data-id="${yf.id}" class="px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[11px] whitespace-nowrap cursor-pointer">${esc(yf.foodName)}</button>`).join('')}
+              </div>` : ''}
+            <div class="flex gap-1.5">
+              <input id="qa-food-search" type="text" value="${esc(ui.foodQuery)}" placeholder="${tr('foodSearchPh')}" class="flex-1 px-3 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs focus:outline-none" />
+              <button type="button" data-action="search-off-api" class="px-3 py-1.5 rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold cursor-pointer">API</button>
+            </div>
+            <div class="max-h-32 overflow-y-auto space-y-1">
+              ${ui.foodApiResults.map((f, idx) => `<button type="button" data-action="pick-api-food" data-idx="${idx}" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] flex items-center justify-between text-left text-[11px] cursor-pointer"><span class="truncate">🌐 ${esc(f.uk)}</span><span class="tabular-nums shrink-0">${f.kcal}</span></button>`).join('')}
+              ${localMatches.slice(0, 12).map(f => `<button type="button" data-action="pick-local-food" data-id="${f.id}" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] flex items-center justify-between text-left text-[11px] cursor-pointer"><span class="truncate">${esc(uk ? f.uk : f.en)}</span><span class="tabular-nums shrink-0">${f.kcal} ${tr('kcal')}</span></button>`).join('')}
+            </div>
           </div>
         ` : ''}
       </div>`;
@@ -1064,23 +1053,22 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
     const touchColor = hasCoords ? moodColorFromCoords(eVal, pVal) : '#9a9aa3';
     const dotX = Math.max(4, Math.min(96, ((pVal - 1) / 9) * 100));
     const dotY = Math.max(6, Math.min(94, (1 - (eVal - 1) / 9) * 100));
+    const v32Wrap = isWidgetPage ? 'flex-1 min-h-0 flex flex-col justify-between gap-1.5 text-xs' : 'space-y-2.5 text-xs';
 
     return `
-      <div class="${wrapCls}">
-        <!-- Glass Human Mood Character Hero Stage -->
-        <div id="qa-hero-stage" class="v2-hero-stage p-3 flex items-center justify-between gap-2">${renderQaHeroStage('mood')}</div>
+      <div class="${v32Wrap}">
+        <div id="qa-hero-stage" class="v32-hero-stage ${isWidgetPage ? 'flex-1 min-h-[168px]' : 'min-h-[200px]'} px-3 py-2 flex flex-col items-center justify-between gap-1 relative overflow-hidden">${renderQaHeroStage('mood')}</div>
 
-        <!-- 5 Mood Preset Buttons -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-[11px]">
+        <div class="space-y-1 shrink-0">
+          <div class="flex items-center justify-between gap-2 text-xs">
             <span class="font-semibold text-[var(--muted-foreground)]">${uk ? 'Оберіть настрій' : 'Choose mood'}</span>
-            ${renderCustomizeLink('mood', (!isEmpty ? (MOOD_V2_THEMES[selLvl] || MOOD_V2_THEMES[4]).color : '#b8cc72'))}
+            <span id="mood-2d-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold truncate" style="background:${touchColor}24;color:${touchColor}">${esc(touchLabel)}</span>
           </div>
-          <div class="grid grid-cols-5 gap-1.5">
+          <div class="grid grid-cols-5 gap-1.5 text-[10px] font-bold tabular-nums">
             ${[1, 2, 3, 4, 5].map(lvl => {
               const t = MOOD_V2_THEMES[lvl];
               const on = !isEmpty && selLvl === lvl;
-              return `<button type="button" data-action="qa-mood-level" data-level="${lvl}" class="py-2 px-0.5 rounded-2xl border flex flex-col items-center justify-center gap-1 text-[10px] font-bold cursor-pointer transition active:scale-95"
+              return `<button type="button" data-action="qa-mood-level" data-level="${lvl}" class="py-1 px-0.5 rounded-xl border flex flex-col items-center justify-center gap-0.5 cursor-pointer transition active:scale-95"
                 style="${on ? `background:${t.pillBg};border-color:${t.color};color:var(--foreground)` : 'background:var(--background);border-color:var(--border);color:var(--muted-foreground)'}">
                 ${renderMoodMiniIcon(lvl, on ? t.color : 'currentColor')}
                 <span>${uk ? t.btnUk : t.btnEn}</span>
@@ -1089,55 +1077,44 @@ export function renderQuickAddFormBody(cat, isWidgetPage = false) {
           </div>
         </div>
 
-        <!-- Touch Emotions 2D Pad (Energy × Pleasantness) -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-end gap-2 text-[11px]">
-            <span id="mood-2d-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold truncate" style="background:${touchColor}24;color:${touchColor}">${esc(touchLabel)}</span>
-          </div>
-          <div id="mood-2d-grid" role="application" aria-label="${tr('moodTouchTitle')}"
-            class="h-40 sm:h-44 rounded-2xl border border-[var(--border)] overflow-hidden relative select-none touch-none cursor-crosshair"
-            style="background:
-              radial-gradient(circle at 0% 0%, rgba(220,38,38,0.34), transparent 58%),
-              radial-gradient(circle at 100% 0%, rgba(16,185,129,0.34), transparent 58%),
-              radial-gradient(circle at 0% 100%, rgba(190,24,93,0.30), transparent 58%),
-              radial-gradient(circle at 100% 100%, rgba(2,132,199,0.34), transparent 58%),
-              var(--background);">
-            <div class="absolute inset-y-0 left-1/2 -translate-x-1/2 border-l border-dashed border-white/15 pointer-events-none"></div>
-            <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t border-dashed border-white/15 pointer-events-none"></div>
-            <span class="absolute top-2 left-1/2 -translate-x-1/2 text-[10.5px] font-medium text-white/75 pointer-events-none whitespace-nowrap">${tr('moodHighE')}</span>
-            <span class="absolute bottom-2 left-1/2 -translate-x-1/2 text-[10.5px] font-medium text-white/75 pointer-events-none whitespace-nowrap">${tr('moodLowE')}</span>
-            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10.5px] font-medium text-white/75 pointer-events-none">${tr('moodUnpl')}</span>
-            <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10.5px] font-medium text-white/75 pointer-events-none">${tr('moodPl')}</span>
-            <div id="mood-2d-dot" class="absolute w-6 h-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-lg pointer-events-none transition-[transform,opacity] duration-75"
-              style="left:${dotX.toFixed(1)}%;top:${dotY.toFixed(1)}%;background:${touchColor};opacity:${hasCoords ? '1' : '0'}"></div>
-          </div>
+        <div id="mood-2d-grid" role="application" aria-label="${tr('moodTouchTitle')}"
+          class="h-[84px] sm:h-[96px] rounded-2xl border border-[var(--border)] overflow-hidden relative select-none touch-none cursor-crosshair shrink-0"
+          style="background:
+            radial-gradient(circle at 0% 0%, rgba(220,38,38,0.34), transparent 58%),
+            radial-gradient(circle at 100% 0%, rgba(16,185,129,0.34), transparent 58%),
+            radial-gradient(circle at 0% 100%, rgba(190,24,93,0.30), transparent 58%),
+            radial-gradient(circle at 100% 100%, rgba(2,132,199,0.34), transparent 58%),
+            var(--background);">
+          <div class="absolute inset-y-0 left-1/2 -translate-x-1/2 border-l border-dashed border-white/15 pointer-events-none"></div>
+          <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t border-dashed border-white/15 pointer-events-none"></div>
+          <span class="absolute top-1 left-1/2 -translate-x-1/2 text-[9.5px] font-medium text-white/75 pointer-events-none whitespace-nowrap">${tr('moodHighE')}</span>
+          <span class="absolute bottom-1 left-1/2 -translate-x-1/2 text-[9.5px] font-medium text-white/75 pointer-events-none whitespace-nowrap">${tr('moodLowE')}</span>
+          <span class="absolute left-2 top-1/2 -translate-y-1/2 text-[9.5px] font-medium text-white/75 pointer-events-none">${tr('moodUnpl')}</span>
+          <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[9.5px] font-medium text-white/75 pointer-events-none">${tr('moodPl')}</span>
+          <div id="mood-2d-dot" class="absolute w-5 h-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-lg pointer-events-none transition-[transform,opacity] duration-75"
+            style="left:${dotX.toFixed(1)}%;top:${dotY.toFixed(1)}%;background:${touchColor};opacity:${hasCoords ? '1' : '0'}"></div>
         </div>
 
-        <!-- Impact Trigger Chips -->
-        <div class="space-y-1.5">
-          <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${uk ? 'Що вплинуло' : 'What influenced'}</div>
-          <div class="flex flex-wrap gap-1.5">
+        <div class="space-y-1 shrink-0">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)]">${uk ? 'Що вплинуло' : 'What influenced'}</div>
+          <div class="flex flex-wrap gap-1">
             ${moodTriggers.map(tg => {
               const on = ui.moodTriggers.includes(tg.id);
-              return `<button type="button" data-action="qa-mood-trig" data-trig="${esc(tg.id)}" class="px-3 py-1.5 rounded-full border text-[11px] font-semibold cursor-pointer transition"
+              return `<button type="button" data-action="qa-mood-trig" data-trig="${esc(tg.id)}" class="px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold cursor-pointer transition"
                 style="${on ? 'background:rgba(184,204,114,0.16);border-color:#b8cc72;color:var(--foreground)' : 'background:var(--background);border-color:var(--border);color:var(--muted-foreground)'}">${esc(uk ? tg.uk : tg.en)}</button>`;
             }).join('')}
           </div>
         </div>
 
-        <!-- Energy + Time -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="space-y-1 min-w-0">
-            <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">${uk ? 'Енергія' : 'Energy'}</div>
-            <div class="h-[42px] p-1 rounded-2xl bg-[var(--background)] border border-[var(--border)] grid grid-cols-3 gap-0.5 text-[10.5px] font-bold">
-              ${[
-                { id: 'low', uk: 'Низька', en: 'Low' },
-                { id: 'medium', uk: 'Середня', en: 'Mid' },
-                { id: 'high', uk: 'Висока', en: 'High' }
-              ].map(en => `<button type="button" data-action="qa-mood-energy" data-energy="${en.id}" class="rounded-xl cursor-pointer transition ${ui.moodEnergyLevel === en.id ? 'bg-[#26262a] text-white' : 'text-[var(--muted-foreground)]'}">${uk ? en.uk : en.en}</button>`).join('')}
-            </div>
+        <div class="space-y-1 shrink-0">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)]">${uk ? 'Енергія' : 'Energy'}</div>
+          <div class="p-1 rounded-2xl bg-[var(--background)] border border-[var(--border)] grid grid-cols-3 gap-1 text-[10.5px] font-bold">
+            ${[
+              { id: 'low', uk: 'Низька', en: 'Low' },
+              { id: 'medium', uk: 'Середня', en: 'Mid' },
+              { id: 'high', uk: 'Висока', en: 'High' }
+            ].map(en => `<button type="button" data-action="qa-mood-energy" data-energy="${en.id}" class="py-1 rounded-xl cursor-pointer transition ${ui.moodEnergyLevel === en.id ? 'bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] shadow-sm' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">${uk ? en.uk : en.en}</button>`).join('')}
           </div>
-          ${renderTimePill(uk)}
         </div>
       </div>`;
   }
