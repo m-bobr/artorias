@@ -22,8 +22,8 @@ import { getAllLocalFoods, searchOpenFoodFacts, lookupBarcodeOFF } from '../core
 import { renderHeader, renderSickModeBanner, isSubPageTab } from '../components/header.js';
 import { syncLiquidDock, toggleQuickMenu, closeQuickMenu, isQuickMenuOpen } from '../components/dock.js';
 import { renderDayCard } from '../components/timeline.js';
-import { renderQuickAddModal, renderWidgetScreen, renderWidgetScreenInner, renderAddScreen, renderAddScreenInner, renderQaHeroStage } from '../components/forms.js';
-import { initV32HeroPhysics, stopV32HeroPhysics } from '../components/v32-physics.js';
+import { renderQuickAddModal, renderWidgetScreen, renderWidgetScreenInner, renderAddScreen, renderAddScreenInner, renderQaHeroStage, renderQaControlsBody } from '../components/forms.js';
+import { initV32HeroPhysics, updateV32HeroInPlace, stopV32HeroPhysics } from '../components/v32-physics.js';
 import { renderVersionsModal, renderRecipeModal, renderReportModal, showToast } from '../components/modals.js';
 import { renderDashboardTab, initDashInteractions } from '../views/dashboard.js';
 import { renderDayTab, initDayInteractions } from '../views/day.js';
@@ -114,9 +114,120 @@ export function initApp() {
   });
 }
 
+function bindMood2DGrid() {
+  const grid = document.getElementById('mood-2d-grid');
+  if (!grid || grid.dataset.bound === '1') return;
+  grid.dataset.bound = '1';
+  let dragging = false;
+  let lastLevel = ui.moodLevel;
+  let lastColor = '';
+  const applyPointer = (ev) => {
+    const rect = grid.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height));
+    ui.moodPleasant = Math.round((1 + x * 9) * 10) / 10;
+    ui.moodEnergy = Math.round((1 + (1 - y) * 9) * 10) / 10;
+    ui.moodLevel = moodLevelFromPleasant(ui.moodPleasant);
+    ui.moodEnergyLevel = ui.moodEnergy < 4 ? 'low' : ui.moodEnergy >= 7 ? 'high' : 'medium';
+
+    const dot = document.getElementById('mood-2d-dot');
+    const badge = document.getElementById('mood-2d-badge');
+    const col = moodColorFromCoords(ui.moodEnergy, ui.moodPleasant);
+    if (dot) {
+      const dotX = Math.max(4, Math.min(96, x * 100));
+      const dotY = Math.max(6, Math.min(94, y * 100));
+      dot.style.left = `${dotX.toFixed(1)}%`;
+      dot.style.top = `${dotY.toFixed(1)}%`;
+      dot.style.background = col;
+      dot.style.opacity = '1';
+    }
+    if (badge) {
+      badge.textContent = moodFromCoords(ui.moodEnergy, ui.moodPleasant, store.state.lang);
+      badge.style.color = col;
+      badge.style.background = `${col}24`;
+    }
+    if (ui.moodLevel !== lastLevel || col !== lastColor) {
+      lastLevel = ui.moodLevel;
+      lastColor = col;
+      syncQaHero('mood');
+    }
+  };
+  grid.addEventListener('pointerdown', (ev) => {
+    dragging = true;
+    try { grid.setPointerCapture(ev.pointerId); } catch (_) {}
+    applyPointer(ev);
+  });
+  grid.addEventListener('pointermove', (ev) => {
+    if (!dragging) return;
+    applyPointer(ev);
+  });
+  const finishDrag = (ev) => {
+    if (!dragging) return;
+    dragging = false;
+    try { grid.releasePointerCapture(ev.pointerId); } catch (_) {}
+    renderModal();
+  };
+  grid.addEventListener('pointerup', finishDrag);
+  grid.addEventListener('pointercancel', finishDrag);
+}
+
+function getHeroMeta(cat) {
+  if (cat === 'water') {
+    return {
+      dailyGoal: Math.max(50, Math.round(Number(store.state.profile.waterGoal) || 2100)),
+      savedMl: getSavedMlForCat('water')
+    };
+  }
+  if (cat === 'diuresis') {
+    return {
+      dailyGoal: Math.max(50, Math.round(Number(store.state.profile.diuresisGoal) || 1500)),
+      savedMl: getSavedMlForCat('diuresis')
+    };
+  }
+  return null;
+}
+
 function renderModal(refreshSubScreen = true) {
   const root = document.getElementById('modal-root');
   if (!root) return;
+
+  // In-place fast path: keep live <svg> mounted so transitions/keyframes/physics never reset or freeze
+  if (refreshSubScreen) {
+    const isModalQa = ui.modal === 'quickAdd';
+    const isSubQa = !ui.modal && (ui.tab === 'widget' || ui.tab === 'add');
+    if (isModalQa || isSubQa) {
+      const container = isModalQa
+        ? root
+        : document.getElementById(ui.tab === 'widget' ? 'widget-screen-root' : 'add-screen-root');
+      const cat = isSubQa && ui.tab === 'widget' ? (ui.widgetCat || ui.qaCat || 'food') : ui.qaCat;
+      const stage = container ? container.querySelector('#qa-hero-stage') : null;
+      const slot = container ? container.querySelector('#qa-controls-slot') : null;
+      const editMatch = slot && slot.dataset.editing === String(Boolean(ui.editingId));
+      if (stage && slot && stage.dataset.heroCat === cat && editMatch) {
+        const activeEl = document.activeElement;
+        const preserveId = activeEl && slot.contains(activeEl) && activeEl.id ? activeEl.id : null;
+        let selStart = null, selEnd = null;
+        if (preserveId) {
+          try { selStart = activeEl.selectionStart; selEnd = activeEl.selectionEnd; } catch (_) {}
+        }
+        slot.innerHTML = renderQaControlsBody(cat);
+        if (preserveId) {
+          const nextEl = document.getElementById(preserveId);
+          if (nextEl) {
+            nextEl.focus();
+            if (selStart !== null && selEnd !== null) {
+              try { nextEl.setSelectionRange(selStart, selEnd); } catch (_) {}
+            }
+          }
+        }
+        if (cat === 'mood') bindMood2DGrid();
+        syncQaHero(cat);
+        return;
+      }
+    }
+  }
+
   if (ui.modal === 'quickAdd') root.innerHTML = renderQuickAddModal();
   else if (ui.modal === 'versions') root.innerHTML = renderVersionsModal();
   else if (ui.modal === 'recipe') root.innerHTML = renderRecipeModal();
@@ -134,56 +245,7 @@ function renderModal(refreshSubScreen = true) {
     }
   }
 
-  // Bind 2D mood grid pointer interaction (tap + smooth drag)
-  const grid = document.getElementById('mood-2d-grid');
-  if (grid) {
-    let dragging = false;
-    const applyPointer = (ev) => {
-      const rect = grid.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const x = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
-      const y = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height));
-      ui.moodPleasant = Math.round((1 + x * 9) * 10) / 10;
-      ui.moodEnergy = Math.round((1 + (1 - y) * 9) * 10) / 10;
-      ui.moodLevel = moodLevelFromPleasant(ui.moodPleasant);
-      ui.moodEnergyLevel = ui.moodEnergy < 4 ? 'low' : ui.moodEnergy >= 7 ? 'high' : 'medium';
-
-      const dot = document.getElementById('mood-2d-dot');
-      const badge = document.getElementById('mood-2d-badge');
-      const col = moodColorFromCoords(ui.moodEnergy, ui.moodPleasant);
-      if (dot) {
-        const dotX = Math.max(4, Math.min(96, x * 100));
-        const dotY = Math.max(6, Math.min(94, y * 100));
-        dot.style.left = `${dotX.toFixed(1)}%`;
-        dot.style.top = `${dotY.toFixed(1)}%`;
-        dot.style.background = col;
-        dot.style.opacity = '1';
-      }
-      if (badge) {
-        badge.textContent = moodFromCoords(ui.moodEnergy, ui.moodPleasant, store.state.lang);
-        badge.style.color = col;
-        badge.style.background = `${col}24`;
-      }
-    };
-    grid.addEventListener('pointerdown', (ev) => {
-      dragging = true;
-      try { grid.setPointerCapture(ev.pointerId); } catch (_) {}
-      applyPointer(ev);
-    });
-    grid.addEventListener('pointermove', (ev) => {
-      if (!dragging) return;
-      applyPointer(ev);
-    });
-    const finishDrag = (ev) => {
-      if (!dragging) return;
-      dragging = false;
-      try { grid.releasePointerCapture(ev.pointerId); } catch (_) {}
-      renderModal();
-    };
-    grid.addEventListener('pointerup', finishDrag);
-    grid.addEventListener('pointercancel', finishDrag);
-  }
-
+  bindMood2DGrid();
   bindActiveHeroPhysics();
 }
 
@@ -236,8 +298,14 @@ function bindActiveHeroPhysics() {
 }
 
 function syncQaHero(cat) {
+  const html = renderQaHeroStage(cat);
+  if (updateV32HeroInPlace(cat, html, getHeroMeta(cat))) return;
   const el = document.getElementById('qa-hero-stage');
-  if (el) el.innerHTML = renderQaHeroStage(cat);
+  if (el) {
+    el.dataset.heroCat = cat;
+    el.innerHTML = html;
+    bindActiveHeroPhysics();
+  }
 }
 
 const DEFAULT_FOOD_PER100 = { kcal: 180, p: 10.4, f: 5.6, c: 20, fiber: 3.2 };
