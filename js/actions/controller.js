@@ -10,16 +10,16 @@ import {
   normalizeDiuresisColor, encodeBase64Utf8
 } from '../core/clinical.js';
 import {
-  store, ui, versionRank, getActiveCategories, getEntrySettings,
+  store, ui, versionRank, getActiveCategories, getEntrySettings, getFormPrefs,
   persistState, saveSnapshot, getDashCols
 } from '../core/state.js';
 import {
   defaultState, createDemoEntries, loadState, loadSnapshots,
-  applyTheme, isDarkActive, setQuotaErrorHandler
+  applyTheme, isDarkActive, setQuotaErrorHandler, sanitizeStatePayload
 } from '../core/storage.js';
 import { getVisibleEntries, getDayStats } from '../core/analytics.js';
 import { getAllLocalFoods, searchOpenFoodFacts, lookupBarcodeOFF } from '../core/food-api.js';
-import { renderHeader, renderSickModeBanner, isSubPageTab } from '../components/header.js';
+import { renderHeader, renderHeaderStatusHtml, renderSickModeBanner, isSubPageTab } from '../components/header.js';
 import { syncLiquidDock, toggleQuickMenu, closeQuickMenu, isQuickMenuOpen } from '../components/dock.js';
 import { renderDayCard } from '../components/timeline.js';
 import { renderQuickAddModal, renderWidgetScreen, renderWidgetScreenInner, renderAddScreen, renderAddScreenInner, renderQaHeroStage, renderQaControlsBody } from '../components/forms.js';
@@ -30,7 +30,7 @@ import { renderDayTab, initDayInteractions } from '../views/day.js';
 import { renderCalendarControls, renderMonthGrid, renderWeekView, renderYearView, initCalendarInteractions, setPendingCalendarAnim } from '../views/calendar.js';
 import { renderAnalyticsTab } from '../views/analytics.js';
 import { renderProfileTab } from '../views/profile.js';
-import { renderSettingsTab } from '../views/settings.js';
+import { renderSettingsTab, renderOfflineReadinessStrip } from '../views/settings.js';
 import { renderAdvancedSettingsTab } from '../views/advanced-settings.js';
 import { renderAchievementsTab } from '../views/achievements.js';
 
@@ -96,7 +96,7 @@ export function initApp() {
         ${mainHtml}
       </main>
     ` : `
-      <main class="max-w-4xl mx-auto px-3 sm:px-4 md:px-6 ${scrollTopPad} pb-28">
+      <main class="max-w-4xl mx-auto px-3 sm:px-4 md:px-6 ${scrollTopPad} pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))]">
         ${mainHtml}
       </main>
     `}
@@ -383,11 +383,18 @@ function initQaFormState(defaultCat = null, editEntry = null) {
   }
   ui.foodShowSearch = false;
 
+  const useFormPrefs = !editEntry && versionRank(store.state.activeVersion) >= 7;
+  const fp = useFormPrefs ? getFormPrefs() : null;
+  const waterDrinks = getEntrySettings().water?.drinks || DRINK_TYPES;
+
   if (editEntry && editEntry.category === 'water') {
     ui.waterMl = editEntry.ml || 150;
     ui.waterDrink = editEntry.drinkType || 'water';
+    ui.waterLogKcal = store.state.entries.some(e => e.linkedDrinkId === editEntry.id);
   } else {
-    ui.waterMl = 0; ui.waterDrink = 'water'; ui.waterLogKcal = false;
+    ui.waterMl = 0;
+    ui.waterDrink = (fp && (waterDrinks.some(d => d.id === fp.waterDrink) || DRINK_TYPES.some(d => d.id === fp.waterDrink))) ? fp.waterDrink : 'water';
+    ui.waterLogKcal = fp ? Boolean(fp.waterLogKcal) : false;
   }
 
   if (editEntry && editEntry.category === 'diuresis') {
@@ -395,7 +402,9 @@ function initQaFormState(defaultCat = null, editEntry = null) {
     ui.diuresisColor = normalizeDiuresisColor(editEntry.diuresisColor);
     ui.diuresisTags = [...(editEntry.diuresisTags || [])];
   } else {
-    ui.diuresisMl = 0; ui.diuresisColor = 'clear_yellow'; ui.diuresisTags = [];
+    ui.diuresisMl = 0;
+    ui.diuresisColor = fp ? normalizeDiuresisColor(fp.diuresisColor) : 'clear_yellow';
+    ui.diuresisTags = [];
   }
 
   if (editEntry && editEntry.category === 'temp') {
@@ -406,7 +415,14 @@ function initQaFormState(defaultCat = null, editEntry = null) {
     ui.tempMedName = editEntry.medName || 'Ібупрофен';
     ui.tempMedDose = editEntry.medDose || '400 мг';
   } else {
-    ui.tempC = null; ui.tempMethod = 'axillary'; ui.tempSymptoms = []; ui.tempMedTaken = false;
+    ui.tempC = null;
+    ui.tempMethod = (fp && fp.tempMethod) ? fp.tempMethod : 'axillary';
+    ui.tempSymptoms = [];
+    ui.tempMedTaken = false;
+    if (fp) {
+      ui.tempMedName = fp.tempMedName || 'Ібупрофен';
+      ui.tempMedDose = fp.tempMedDose || '400 мг';
+    }
   }
 
   if (editEntry && editEntry.category === 'bp') {
@@ -414,7 +430,9 @@ function initQaFormState(defaultCat = null, editEntry = null) {
     ui.bpContext = [...(editEntry.bpContext || ['left', 'rest'])];
     ui.bpMedTaken = Boolean(editEntry.bpMedTaken);
   } else {
-    ui.bpSys = null; ui.bpDia = null; ui.bpPulse = null; ui.bpContext = ['left', 'rest']; ui.bpMedTaken = false;
+    ui.bpSys = null; ui.bpDia = null; ui.bpPulse = null;
+    ui.bpContext = [fp?.bpArm === 'right' ? 'right' : 'left', 'rest'];
+    ui.bpMedTaken = false;
   }
 
   if (editEntry && editEntry.category === 'spo2') {
@@ -422,7 +440,8 @@ function initQaFormState(defaultCat = null, editEntry = null) {
     ui.spo2Pulse = editEntry.pulse || 72;
     ui.spo2Context = [...(editEntry.spo2Context || ['rest'])];
   } else {
-    ui.spo2Val = null; ui.spo2Pulse = null; ui.spo2Context = ['rest'];
+    ui.spo2Val = null; ui.spo2Pulse = null;
+    ui.spo2Context = [fp?.spo2State === 'activity' ? 'activity' : 'rest'];
   }
 
   if (editEntry && editEntry.category === 'stool') {
@@ -432,7 +451,9 @@ function initQaFormState(defaultCat = null, editEntry = null) {
     ui.stoolTags = [...(editEntry.stoolTags || [])];
     ui.stoolDiscomfort = ui.stoolTags.includes('pain');
   } else {
-    ui.stoolBristol = null; ui.stoolAmount = null; ui.stoolColor = 'brown'; ui.stoolTags = []; ui.stoolDiscomfort = false;
+    ui.stoolBristol = null; ui.stoolAmount = null;
+    ui.stoolColor = (fp && STOOL_COLORS.some(c => c.id === fp.stoolColor)) ? fp.stoolColor : 'brown';
+    ui.stoolTags = []; ui.stoolDiscomfort = false;
   }
   ui.stoolCountDelta = 0;
 
@@ -441,7 +462,7 @@ function initQaFormState(defaultCat = null, editEntry = null) {
     ui.weightContext = [...(editEntry.weightContext || ['fasting'])];
   } else {
     ui.weightKg = null;
-    ui.weightContext = ['fasting'];
+    ui.weightContext = [fp?.weightState === 'afterMeal' ? 'afterMeal' : 'fasting'];
   }
 
   if (editEntry && editEntry.category === 'mood') {
@@ -520,9 +541,10 @@ function saveQuickAdd() {
       source: ui.selectedFood?.source || 'manual'
     });
   } else if (ui.qaCat === 'water') {
-    const ml = Math.max(0, Math.round(Number(document.getElementById('qa-water-custom')?.value ?? ui.waterMl) || 0));
-    if (ml <= 0) {
-      showToast(store.state.lang === 'uk' ? 'Оберіть обʼєм (мл)' : 'Select volume (ml)');
+    const mlRaw = Number(document.getElementById('qa-water-custom')?.value ?? ui.waterMl);
+    const ml = Math.round(Number.isFinite(mlRaw) ? mlRaw : 0);
+    if (ml <= 0 || ml > 5000) {
+      showToast(store.state.lang === 'uk' ? 'Обʼєм має бути від 1 до 5000 мл' : 'Volume must be 1–5000 ml');
       return;
     }
     const esDrinks = getEntrySettings().water.drinks || [];
@@ -537,13 +559,15 @@ function saveQuickAdd() {
       extraEntries.push({
         id: uid(), date: ui.selectedDate, time: timeVal, category: 'food',
         foodName: `${store.state.lang === 'uk' ? dr.uk : dr.en} (${ml} мл)`,
-        mealSlot: 'snack', grams: ml, kcal: dk, protein: 0, fat: 0, carbs: Math.round(dk / 4), fiber: 0, source: 'drink', note: ''
+        mealSlot: 'snack', grams: ml, kcal: dk, protein: 0, fat: 0, carbs: Math.round(dk / 4), fiber: 0,
+        source: 'drink', linkedDrinkId: base.id, note: ''
       });
     }
   } else if (ui.qaCat === 'diuresis') {
-    const ml = Math.max(0, Math.round(Number(document.getElementById('qa-diuresis-custom')?.value ?? ui.diuresisMl) || 0));
-    if (ml <= 0) {
-      showToast(store.state.lang === 'uk' ? 'Оберіть обʼєм (мл)' : 'Select volume (ml)');
+    const mlRaw = Number(document.getElementById('qa-diuresis-custom')?.value ?? ui.diuresisMl);
+    const ml = Math.round(Number.isFinite(mlRaw) ? mlRaw : 0);
+    if (ml <= 0 || ml > 5000) {
+      showToast(store.state.lang === 'uk' ? 'Обʼєм має бути від 1 до 5000 мл' : 'Volume must be 1–5000 ml');
       return;
     }
     Object.assign(base, {
@@ -571,14 +595,18 @@ function saveQuickAdd() {
   } else if (ui.qaCat === 'bp') {
     const sysRaw = document.getElementById('qa-bp-sys')?.value;
     const diaRaw = document.getElementById('qa-bp-dia')?.value;
-    const sys = Math.max(0, Number((sysRaw !== undefined && sysRaw !== '') ? sysRaw : ui.bpSys) || 0);
-    const dia = Math.max(0, Number((diaRaw !== undefined && diaRaw !== '') ? diaRaw : ui.bpDia) || 0);
-    if (sys < 50 || dia < 30) {
-      showToast(store.state.lang === 'uk' ? 'Введіть або оберіть тиск (SYS/DIA)' : 'Enter or select BP (SYS/DIA)');
+    const sys = Math.round(Number((sysRaw !== undefined && sysRaw !== '') ? sysRaw : ui.bpSys) || 0);
+    const dia = Math.round(Number((diaRaw !== undefined && diaRaw !== '') ? diaRaw : ui.bpDia) || 0);
+    if (sys < 50 || sys > 260 || dia < 30 || dia > 180) {
+      showToast(store.state.lang === 'uk' ? 'Введіть коректний тиск (SYS 50–260, DIA 30–180)' : 'Enter valid BP (SYS 50–260, DIA 30–180)');
+      return;
+    }
+    if (sys <= dia) {
+      showToast(store.state.lang === 'uk' ? 'Систолічний тиск (SYS) має бути більшим за діастолічний (DIA)' : 'Systolic (SYS) must be greater than Diastolic (DIA)');
       return;
     }
     const pulseRaw = document.getElementById('qa-bp-pulse')?.value;
-    const pulse = Math.max(30, Number((pulseRaw !== undefined && pulseRaw !== '') ? pulseRaw : ui.bpPulse) || 72);
+    const pulse = Math.round(clampNum((pulseRaw !== undefined && pulseRaw !== '') ? pulseRaw : (ui.bpPulse ?? 72), 25, 240, 72));
     Object.assign(base, {
       sys, dia, pulse, bpContext: [...ui.bpContext], bpMedTaken: Boolean(ui.bpMedTaken)
     });
@@ -639,8 +667,57 @@ function saveQuickAdd() {
   if (ui.editingId) {
     const idx = store.state.entries.findIndex(e => e.id === ui.editingId);
     if (idx >= 0) store.state.entries[idx] = base;
+    if (ui.qaCat === 'water') {
+      const linkedIdx = store.state.entries.findIndex(e => e.linkedDrinkId === ui.editingId);
+      const esDrinks = getEntrySettings().water.drinks || [];
+      const dr = esDrinks.find(d => d.id === base.drinkType) || DRINK_TYPES.find(d => d.id === base.drinkType) || esDrinks[0] || DRINK_TYPES[0];
+      const shouldKeepLinked = rank >= 3 && ui.waterLogKcal && (base.drinkKcal || 0) >= 10;
+      if (linkedIdx >= 0 && shouldKeepLinked) {
+        Object.assign(store.state.entries[linkedIdx], {
+          date: base.date,
+          time: base.time,
+          foodName: `${store.state.lang === 'uk' ? dr.uk : dr.en} (${base.ml} мл)`,
+          grams: base.ml,
+          kcal: base.drinkKcal,
+          carbs: Math.round(base.drinkKcal / 4)
+        });
+      } else if (linkedIdx >= 0 && !shouldKeepLinked) {
+        store.state.entries.splice(linkedIdx, 1);
+      } else if (linkedIdx < 0 && shouldKeepLinked) {
+        store.state.entries.push({
+          id: uid(), date: base.date, time: base.time, category: 'food',
+          foodName: `${store.state.lang === 'uk' ? dr.uk : dr.en} (${base.ml} мл)`,
+          mealSlot: 'snack', grams: base.ml, kcal: base.drinkKcal, protein: 0, fat: 0,
+          carbs: Math.round(base.drinkKcal / 4), fiber: 0, source: 'drink', linkedDrinkId: base.id, note: ''
+        });
+      }
+    }
   } else {
     store.state.entries.push(base, ...extraEntries);
+  }
+
+  const isCriticalBP = ui.qaCat === 'bp' && (base.sys >= 180 || base.dia >= 120);
+  const isCriticalTemp = ui.qaCat === 'temp' && base.tempC >= 40.0;
+
+  // Cache per-category context preferences for faster repeat logging (v1.3)
+  const fpSave = getFormPrefs();
+  if (ui.qaCat === 'water') {
+    fpSave.waterDrink = base.drinkType || 'water';
+    fpSave.waterLogKcal = Boolean(ui.waterLogKcal);
+  } else if (ui.qaCat === 'diuresis') {
+    fpSave.diuresisColor = base.diuresisColor || 'clear_yellow';
+  } else if (ui.qaCat === 'temp') {
+    fpSave.tempMethod = base.method || 'axillary';
+    if (base.medTaken && base.medName) fpSave.tempMedName = base.medName;
+    if (base.medTaken && base.medDose) fpSave.tempMedDose = base.medDose;
+  } else if (ui.qaCat === 'bp') {
+    fpSave.bpArm = (base.bpContext || []).includes('right') ? 'right' : 'left';
+  } else if (ui.qaCat === 'spo2') {
+    fpSave.spo2State = (base.spo2Context || []).includes('activity') ? 'activity' : 'rest';
+  } else if (ui.qaCat === 'weight') {
+    fpSave.weightState = (base.weightContext || []).includes('afterMeal') ? 'afterMeal' : 'fasting';
+  } else if (ui.qaCat === 'stool') {
+    fpSave.stoolColor = base.stoolColor || 'brown';
   }
 
   persistState();
@@ -656,7 +733,29 @@ function saveQuickAdd() {
     ui.tab = ui.prevTab || 'dashboard';
   }
   render();
-  showToast(tr('toastSaved'));
+  if (isCriticalBP) {
+    showToast(store.state.lang === 'uk'
+      ? '⚠️ Критичний тиск (≥180/120)! Негайно зверніться до лікаря.'
+      : '⚠️ Critical BP (≥180/120)! Seek immediate medical attention.');
+  } else if (isCriticalTemp) {
+    showToast(store.state.lang === 'uk'
+      ? '⚠️ Критична температура (≥40°C)! Негайно зверніться до лікаря.'
+      : '⚠️ Critical temperature (≥40°C)! Seek immediate medical attention.');
+  } else {
+    showToast(tr('toastSaved'));
+  }
+}
+
+function deleteEntryWithLinked(id) {
+  if (!id) return false;
+  const uk = store.state.lang === 'uk';
+  const hasLinked = store.state.entries.some(e => e.linkedDrinkId === id);
+  const msg = hasLinked
+    ? (uk ? 'Видалити цей запис і повʼязані калорії напою?' : 'Delete this entry and its linked drink calories?')
+    : (uk ? 'Видалити цей запис?' : 'Delete this entry?');
+  if (!window.confirm(msg)) return false;
+  store.state.entries = store.state.entries.filter(e => e.id !== id && e.linkedDrinkId !== id);
+  return true;
 }
 
 function exportCSV() {
@@ -811,6 +910,72 @@ document.addEventListener('click', (ev) => {
     const c = btn.dataset.cat;
     ui.activeFilters = ui.activeFilters.includes(c) ? ui.activeFilters.filter(x => x !== c) : [...ui.activeFilters, c];
     render();
+  }
+  else if (act === 'offline-status-info') {
+    showToast(tr('offlineSavedHint'));
+  }
+  else if (act === 'apply-sw-update') {
+    if (typeof window.__artoriasApplyUpdate === 'function') window.__artoriasApplyUpdate();
+    else location.reload();
+  }
+  else if (act === 'qa-repeat-last') {
+    const cat = btn.dataset.cat || ui.qaCat;
+    const candidates = store.state.entries.filter(e => e.category === cat && e.id !== ui.editingId);
+    if (!candidates.length) return;
+    const last = candidates.reduce((best, cur) =>
+      (`${cur.date || ''}T${cur.time || ''}` >= `${best.date || ''}T${best.time || ''}` ? cur : best)
+    );
+    if (cat === 'water') {
+      ui.waterMl = Math.max(0, Math.round(Number(last.ml) || 0));
+      ui.waterDrink = last.drinkType || ui.waterDrink;
+    } else if (cat === 'diuresis') {
+      ui.diuresisMl = Math.max(0, Math.round(Number(last.ml) || 0));
+      ui.diuresisColor = normalizeDiuresisColor(last.diuresisColor);
+      ui.diuresisTags = [...(last.diuresisTags || [])];
+    } else if (cat === 'temp') {
+      ui.tempC = Math.round(clampNum(last.tempC, 34.0, 43.0, 36.6) * 10) / 10;
+      ui.tempMethod = last.method || ui.tempMethod;
+      ui.tempSymptoms = [...(last.symptoms || [])];
+      ui.tempMedTaken = Boolean(last.medTaken);
+      if (last.medName) ui.tempMedName = last.medName;
+      if (last.medDose) ui.tempMedDose = last.medDose;
+    } else if (cat === 'bp') {
+      ui.bpSys = Number(last.sys) || 120;
+      ui.bpDia = Number(last.dia) || 80;
+      ui.bpPulse = Number(last.pulse) || 72;
+      ui.bpContext = [...(last.bpContext || ui.bpContext)];
+      ui.bpMedTaken = Boolean(last.bpMedTaken);
+    } else if (cat === 'spo2') {
+      ui.spo2Val = Number(last.spo2) || 98;
+      ui.spo2Pulse = Number(last.pulse) || 72;
+      ui.spo2Context = [...(last.spo2Context || ui.spo2Context)];
+    } else if (cat === 'stool') {
+      ui.stoolBristol = Math.max(1, Math.min(7, Number(last.bristol) || 4));
+      ui.stoolAmount = last.stoolAmount || 'medium';
+      ui.stoolColor = last.stoolColor || 'brown';
+      ui.stoolTags = [...(last.stoolTags || [])];
+      ui.stoolDiscomfort = ui.stoolTags.includes('pain');
+    } else if (cat === 'weight') {
+      ui.weightKg = Math.round(clampNum(last.weightKg, WEIGHT_MIN_KG, WEIGHT_MAX_KG, 70) * 10) / 10;
+      ui.weightContext = [...(last.weightContext || ui.weightContext)];
+    } else if (cat === 'food') {
+      ui.foodGrams = Math.max(0, Math.round(Number(last.grams) || 100));
+      ui.foodKcal = Math.max(0, Math.round(Number(last.kcal) || 0));
+      ui.foodProtein = Math.max(0, Math.round(Number(last.protein) || 0));
+      ui.foodFat = Math.max(0, Math.round(Number(last.fat) || 0));
+      ui.foodCarbs = Math.max(0, Math.round(Number(last.carbs) || 0));
+      ui.foodFiber = Math.max(0, Math.round(Number(last.fiber) || 0));
+      ui.foodMealSlot = last.mealSlot || ui.foodMealSlot;
+      ui.qaNote = last.foodName || last.note || '';
+      refreshFoodPer100FromTotals();
+    } else if (cat === 'mood') {
+      ui.moodEnergy = clampNum(last.moodEnergy, 1, 10, 5.5);
+      ui.moodPleasant = clampNum(last.moodPleasant, 1, 10, 7.8);
+      ui.moodLevel = moodLevelFromPleasant(ui.moodPleasant);
+      ui.moodEnergyLevel = ui.moodEnergy < 4 ? 'low' : ui.moodEnergy >= 7 ? 'high' : 'medium';
+      ui.moodTriggers = [...(last.moodTriggers || [])];
+    }
+    renderModal();
   }
   else if (act === 'toggle-legend') { ui.showLegend = !ui.showLegend; render(); }
   else if (act === 'open-quick-add') {
@@ -1039,8 +1204,7 @@ document.addEventListener('click', (ev) => {
     }
   }
   else if (act === 'delete-editing-entry') {
-    if (ui.editingId) {
-      store.state.entries = store.state.entries.filter(e => e.id !== ui.editingId);
+    if (ui.editingId && deleteEntryWithLinked(ui.editingId)) {
       const ret = ui.tab === 'widget' ? (ui.widgetReturnTab || 'dashboard') : (ui.prevTab || 'dashboard');
       ui.editingId = null;
       ui.widgetCat = null;
@@ -1052,8 +1216,9 @@ document.addEventListener('click', (ev) => {
     }
   }
   else if (act === 'delete-entry') {
-    store.state.entries = store.state.entries.filter(e => e.id !== btn.dataset.id);
-    persistState(); render(); showToast(tr('toastDeleted'));
+    if (deleteEntryWithLinked(btn.dataset.id)) {
+      persistState(); render(); showToast(tr('toastDeleted'));
+    }
   }
   // Quick Add interactions
   else if (act === 'qa-cat') { ui.qaCat = btn.dataset.cat; renderModal(); }
@@ -1502,6 +1667,10 @@ document.addEventListener('click', (ev) => {
     persistState(); render(); showToast(tr('toastSaved'));
   }
   else if (act === 'clear-all') {
+    const msg = store.state.lang === 'uk'
+      ? 'Видалити ВСІ записи? Перед очищенням буде створено резервний знімок.'
+      : 'Delete ALL entries? A backup snapshot will be created before clearing.';
+    if (!window.confirm(msg)) return;
     saveSnapshot('Before clear');
     store.state.entries = [];
     persistState(); render(); showToast(tr('toastDeleted'));
@@ -1681,9 +1850,10 @@ document.addEventListener('change', (ev) => {
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result));
-        if (!parsed || !Array.isArray(parsed.entries)) throw new Error('Invalid');
+        const clean = sanitizeStatePayload(parsed, true);
+        if (!clean) throw new Error('Invalid');
         saveSnapshot('Before JSON import');
-        store.state = Object.assign(defaultState(), parsed, { schemaVersion: SCHEMA_VERSION });
+        store.state = clean;
         persistState(); render(); showToast(tr('toastRestored'));
       } catch (e) {
         showToast(store.state.lang === 'uk' ? 'Помилка формату JSON' : 'Invalid JSON file');
@@ -1745,15 +1915,40 @@ document.addEventListener('keydown', (ev) => {
       render();
     },
     onDeleteEntry: (id) => {
-      store.state.entries = store.state.entries.filter(e => e.id !== id);
-      persistState();
-      render();
-      showToast(tr('toastDeleted'));
+      if (deleteEntryWithLinked(id)) {
+        persistState();
+        render();
+        showToast(tr('toastDeleted'));
+      }
     },
     onEditEntry: (id) => {
       const entry = store.state.entries.find(e => e.id === id);
       if (entry) openWidgetScreen(entry.category, entry, ui.tab);
     }
+  });
+
+  // Live connectivity & Service Worker status listeners (v1.3) — patch indicators in place
+  const syncStatusIndicators = () => {
+    const slot = document.getElementById('header-status-slot');
+    if (slot) slot.innerHTML = renderHeaderStatusHtml();
+    const strip = document.getElementById('offline-readiness-strip');
+    if (strip) strip.innerHTML = renderOfflineReadinessStrip();
+  };
+  window.addEventListener('online', () => {
+    ui.isOnline = true;
+    syncStatusIndicators();
+    showToast(tr('onlineRestored'));
+  });
+  window.addEventListener('offline', () => {
+    ui.isOnline = false;
+    syncStatusIndicators();
+    showToast(tr('offlineToast'));
+  });
+  window.addEventListener('artorias:sw-status', (ev) => {
+    const d = ev.detail || {};
+    if (typeof d.swReady === 'boolean') ui.swReady = d.swReady;
+    if (typeof d.swUpdateAvailable === 'boolean') ui.swUpdateAvailable = d.swUpdateAvailable;
+    syncStatusIndicators();
   });
 
   // Re-render dashboard when crossing mobile (2-col) <-> tablet (3-col) breakpoint

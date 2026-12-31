@@ -6,6 +6,26 @@ import { store, ui, versionRank, loadDashLayout } from '../core/state.js';
 import { loadSnapshots, isDarkActive } from '../core/storage.js';
 import { renderDashTogglePills } from '../components/forms.js';
 
+export function renderOfflineReadinessStrip() {
+  const online = ui.isOnline;
+  const connDot = online ? '#10b981' : '#f59e0b';
+  const connLabel = online ? tr('onlineBadge') : tr('offlineBadge');
+  const cacheLabel = ui.swReady ? tr('swCacheReady') : tr('swLocalMode');
+  return `
+    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--background)] border border-[var(--border)]">
+      <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${connDot}" aria-hidden="true"></span>
+      <span>${connLabel}</span>
+    </span>
+    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--background)] border border-[var(--border)] tabular-nums">
+      <span aria-hidden="true" style="color:var(--success-text)">✓</span>
+      <span>${tr('savedOnDevice')} · ${esc(ui.lastSavedAt || '')}</span>
+    </span>
+    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">
+      <span>${cacheLabel}</span>
+    </span>
+  `;
+}
+
 export function renderSettingsTab() {
   const rank = versionRank(store.state.activeVersion);
   const snaps = loadSnapshots();
@@ -147,6 +167,9 @@ export function renderSettingsTab() {
         <div>
           <h3 class="text-base font-extrabold">${tr('backupTitle')}</h3>
           <p class="text-xs text-[var(--muted-foreground)] mt-0.5">${store.state.entries.length} ${store.state.lang === 'uk' ? 'локальних записів' : 'local entries'} · ${store.state.customFoods.length} ${store.state.lang === 'uk' ? 'власних страв' : 'custom foods'} · ${snaps.length} ${store.state.lang === 'uk' ? 'знімків' : 'snapshots'}</p>
+          <div id="offline-readiness-strip" class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold mt-2.5" role="status" aria-live="polite">
+            ${renderOfflineReadinessStrip()}
+          </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs">
           <button data-action="open-versions" class="min-h-[40px] px-4 py-2 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-semibold cursor-pointer">${tr('versionManager')}</button>

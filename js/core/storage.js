@@ -1,11 +1,11 @@
 // LocalStorage persistence, migrations, sanitization, theme & snapshots
 import {
   STORAGE_KEY, SNAPSHOTS_KEY, THEME_KEY,
-  LEGACY_STORAGE_KEY, LEGACY_SNAPSHOTS_KEYS, LEGACY_THEME_KEY,
+  LEGACY_STORAGE_KEY, LEGACY_STORAGE_KEYS, LEGACY_SNAPSHOTS_KEYS, LEGACY_THEME_KEY, LEGACY_THEME_KEYS,
   SCHEMA_VERSION,
   VALID_CAT_IDS, VALID_VER_IDS, DATE_RE, TIME_RE,
   DIURESIS_COLORS, LEGACY_DIURESIS_MAP, STOOL_COLORS, MEAL_SLOTS, TEMP_METHODS,
-  WEIGHT_MIN_KG, WEIGHT_MAX_KG, createDefaultEntrySettings
+  WEIGHT_MIN_KG, WEIGHT_MAX_KG, createDefaultEntrySettings, createDefaultFormPrefs
 } from './constants.js';
 import { todayStr, addDays, uid, safeStr, clampNum } from './clinical.js';
 
@@ -17,12 +17,15 @@ try {
   });
 } catch (e) {}
 
-// Migrate legacy theme preference (v1 -> v12) if target key is absent
+// Migrate legacy theme preference (v1/VITAL -> v12) if target key is absent
 try {
   if (!localStorage.getItem(THEME_KEY)) {
-    const legacyTheme = localStorage.getItem(LEGACY_THEME_KEY);
-    if (legacyTheme === 'dark' || legacyTheme === 'light' || legacyTheme === 'auto') {
-      localStorage.setItem(THEME_KEY, legacyTheme);
+    for (const legacyThemeKey of LEGACY_THEME_KEYS) {
+      const legacyTheme = localStorage.getItem(legacyThemeKey);
+      if (legacyTheme === 'dark' || legacyTheme === 'light' || legacyTheme === 'auto') {
+        localStorage.setItem(THEME_KEY, legacyTheme);
+        break;
+      }
     }
   }
 } catch (_) {}
@@ -155,7 +158,7 @@ export function createDemoEntries() {
 export function defaultState() {
   return {
     schemaVersion: SCHEMA_VERSION,
-    activeVersion: 'v1.2.0',
+    activeVersion: 'v1.3.0',
     lang: 'uk',
     profile: {
       name: 'Олександр',
@@ -171,6 +174,7 @@ export function defaultState() {
     entries: createDemoEntries(),
     customFoods: [],
     entrySettings: createDefaultEntrySettings(),
+    formPrefs: createDefaultFormPrefs(),
     shares: [
       {
         id: 'sh_doc',
@@ -488,7 +492,7 @@ export function sanitizeStatePayload(parsed, strict = false) {
     sickMode: Boolean(p.sickMode)
   };
 
-  const ver = VALID_VER_IDS.has(parsed.activeVersion) ? parsed.activeVersion : 'v1.2.0';
+  const ver = VALID_VER_IDS.has(parsed.activeVersion) ? parsed.activeVersion : 'v1.3.0';
   return {
     schemaVersion: SCHEMA_VERSION,
     activeVersion: ver,
@@ -497,7 +501,29 @@ export function sanitizeStatePayload(parsed, strict = false) {
     entries,
     customFoods,
     entrySettings: sanitizeEntrySettings(parsed.entrySettings),
+    formPrefs: sanitizeFormPrefs(parsed.formPrefs),
     shares
+  };
+}
+
+function sanitizeFormPrefs(raw) {
+  const def = createDefaultFormPrefs();
+  if (!raw || typeof raw !== 'object') return def;
+  const validDiuresis = new Set(DIURESIS_COLORS.map(c => c.id));
+  const validMethods = new Set(TEMP_METHODS.map(m => m.id));
+  const validStoolCols = new Set(STOOL_COLORS.map(c => c.id));
+  const rawDiu = LEGACY_DIURESIS_MAP[raw.diuresisColor] || raw.diuresisColor;
+  return {
+    waterDrink: safeStr(raw.waterDrink, 32) || def.waterDrink,
+    waterLogKcal: Boolean(raw.waterLogKcal),
+    diuresisColor: validDiuresis.has(rawDiu) ? rawDiu : def.diuresisColor,
+    tempMethod: validMethods.has(raw.tempMethod) ? raw.tempMethod : def.tempMethod,
+    tempMedName: safeStr(raw.tempMedName, 60) || def.tempMedName,
+    tempMedDose: safeStr(raw.tempMedDose, 32) || def.tempMedDose,
+    bpArm: raw.bpArm === 'right' ? 'right' : 'left',
+    spo2State: raw.spo2State === 'activity' ? 'activity' : 'rest',
+    weightState: raw.weightState === 'afterMeal' ? 'afterMeal' : 'fasting',
+    stoolColor: validStoolCols.has(raw.stoolColor) ? raw.stoolColor : def.stoolColor
   };
 }
 
@@ -556,25 +582,43 @@ export function loadState() {
             });
             saveSnapshots(snaps);
           } catch (_) {}
-          if (clean.activeVersion === 'v1.0.0') clean.activeVersion = 'v1.2.0';
+          if (clean.activeVersion === 'v1.0.0') clean.activeVersion = 'v1.3.0';
+        }
+        if ((parsed.schemaVersion || 0) < 7) {
+          try {
+            const snaps = loadSnapshots();
+            snaps.unshift({
+              id: 'snap_auto_v1_3_' + Date.now(),
+              version: safeStr(parsed.activeVersion, 20) || 'v1.2.0',
+              label: 'Auto before v1.3.0 upgrade',
+              createdAt: new Date().toISOString(),
+              entryCount: clean.entries.length,
+              data: parsed
+            });
+            saveSnapshots(snaps);
+          } catch (_) {}
+          if (clean.activeVersion === 'v1.2.0') clean.activeVersion = 'v1.3.0';
+          if (!clean.formPrefs) clean.formPrefs = createDefaultFormPrefs();
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(clean)); } catch (_) {}
         }
         return clean;
       }
     }
 
-    // Auto-migrate legacy v1 -> v12 if v12 key does not exist yet
-    const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (legacyRaw) {
+    // Auto-migrate legacy v1 / VITAL -> v12 if target key does not exist yet
+    for (const legacyKey of LEGACY_STORAGE_KEYS) {
+      const legacyRaw = localStorage.getItem(legacyKey);
+      if (!legacyRaw) continue;
       const legacyParsed = JSON.parse(legacyRaw);
       const migrated = sanitizeStatePayload(legacyParsed, false);
       if (migrated) {
-        migrated.activeVersion = 'v1.2.0';
+        migrated.activeVersion = 'v1.3.0';
         try {
           const snaps = loadSnapshots();
           snaps.unshift({
             id: 'snap_auto_v1_mig_' + Date.now(),
             version: safeStr(legacyParsed.activeVersion, 20) || 'v1.1.0',
-            label: 'Auto backup (v1 → v1.2 migration)',
+            label: `Auto backup (${legacyKey} → v1.3 migration)`,
             createdAt: new Date().toISOString(),
             entryCount: migrated.entries.length,
             data: legacyParsed

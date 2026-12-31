@@ -1,5 +1,5 @@
 /* Artorias PWA Service Worker — Offline-First App Shell */
-const CACHE_NAME = 'artorias-pwa-v1.5.11-calendar-stitch';
+const CACHE_NAME = 'artorias-pwa-v1.3.0';
 const APP_SHELL = [
   './',
   './index.html',
@@ -131,4 +131,10 @@ self.addEventListener('fetch', (event) => {
       });
     })
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });

@@ -200,7 +200,7 @@ export function renderReportModal() {
               <tbody>
                 ${diuresisDays.map(r => `
                   <tr class="border-b border-[var(--border)]">
-                    <td class="py-2 pr-3 tabular-nums">${r.date}</td>
+                    <td class="py-2 pr-3 tabular-nums">${esc(r.date)}</td>
                     <td class="py-2 pr-3 tabular-nums">${r.st.waterRaw} ${tr('ml')}</td>
                     <td class="py-2 pr-3 font-bold tabular-nums">${r.st.diuresisTotal} ${tr('ml')} (${r.st.diuresisCount})</td>
                     <td class="py-2 pr-3 font-semibold tabular-nums">${r.st.fluidBalance > 0 ? '+' : ''}${r.st.fluidBalance} ${tr('ml')}</td>
@@ -226,27 +226,30 @@ export function renderReportModal() {
                   if (ui.reportType === 'bp') {
                     const cls = classifyBP(e.sys, e.dia);
                     return `<tr class="border-b border-[var(--border)]">
-                      <td class="py-2 pr-3 tabular-nums">${e.date}</td>
-                      <td class="py-2 pr-3 tabular-nums">${e.time}</td>
+                      <td class="py-2 pr-3 tabular-nums">${esc(e.date)}</td>
+                      <td class="py-2 pr-3 tabular-nums">${esc(e.time)}</td>
                       <td class="py-2 pr-3 font-bold tabular-nums">${e.sys}/${e.dia}</td>
                       <td class="py-2 pr-3 tabular-nums">${e.pulse || '—'}</td>
                       <td class="py-2 pr-3" style="color:${cls.color}">${tr('bpZones')[cls.key]}</td>
-                      <td class="py-2">${(e.bpContext || []).join(', ')}${e.bpMedTaken ? ' (meds)' : ''}</td>
+                      <td class="py-2">${esc((e.bpContext || []).join(', '))}${e.bpMedTaken ? ' (meds)' : ''}</td>
                     </tr>`;
                   } else {
                     return `<tr class="border-b border-[var(--border)]">
-                      <td class="py-2 pr-3 tabular-nums">${e.date}</td>
-                      <td class="py-2 pr-3 tabular-nums">${e.time}</td>
+                      <td class="py-2 pr-3 tabular-nums">${esc(e.date)}</td>
+                      <td class="py-2 pr-3 tabular-nums">${esc(e.time)}</td>
                       <td class="py-2 pr-3 font-bold tabular-nums">${e.tempC}°C</td>
                       <td class="py-2 pr-3">${esc(e.method || '—')}</td>
                       <td class="py-2 pr-3">${e.medTaken ? `${esc(e.medName)} ${esc(e.medDose)}` : '—'}</td>
-                      <td class="py-2">${(e.symptoms || []).join(', ') || '—'}</td>
+                      <td class="py-2">${esc((e.symptoms || []).join(', ')) || '—'}</td>
                     </tr>`;
                   }
                 }).join('')}
               </tbody>
             </table>
           `)}
+        </div>
+        <div class="px-5 py-3 border-t border-[var(--border)] text-[11px] text-[var(--muted-foreground)] leading-relaxed">
+          ⚕️ ${tr('medicalDisclaimer')}
         </div>
       </div>
     </div>

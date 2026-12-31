@@ -3,9 +3,11 @@ export const STORAGE_KEY = 'artorias_local_state_v12';
 export const SNAPSHOTS_KEY = 'artorias_local_snapshots_v12';
 export const THEME_KEY = 'artorias_theme_v12';
 export const LEGACY_STORAGE_KEY = 'artorias_local_state_v1';
-export const LEGACY_SNAPSHOTS_KEYS = ['artorias_local_snapshots_v1', 'artorias_snapshots_v1'];
+export const LEGACY_STORAGE_KEYS = ['artorias_local_state_v1', 'vital_local_state_v12', 'vital_local_state_v1'];
+export const LEGACY_SNAPSHOTS_KEYS = ['artorias_local_snapshots_v1', 'artorias_snapshots_v1', 'vital_local_snapshots_v12', 'vital_local_snapshots_v1', 'vital_snapshots_v1'];
 export const LEGACY_THEME_KEY = 'artorias_theme_v1';
-export const SCHEMA_VERSION = 6;
+export const LEGACY_THEME_KEYS = ['artorias_theme_v1', 'vital_theme_v12', 'vital_theme_v1'];
+export const SCHEMA_VERSION = 7;
 export const DASH_KEY = 'artorias_dash_layout_v12';
 
 export const DASH_DEFAULT = [
@@ -69,8 +71,29 @@ export const VERSIONS = [
     titleUk: 'Editorial Pill UI (v1.2)', titleEn: 'Editorial Pill UI (v1.2)',
     descUk: 'Скульптурні картки (Charcoal / Matcha / Lavender), круговий календар, капсульна аналітика зі штрихуванням та плаваючий темний док навігації.',
     descEn: 'Sculptural Charcoal/Matcha/Lavender cards, circular pill calendar, diagonal-hatched capsule analytics, and floating dark navigation dock.'
+  },
+  {
+    id: 'v1.3.0', rank: 7, date: '2026-12-31',
+    titleUk: 'Швидке логування, Mobile UI та Офлайн (v1.3)', titleEn: 'Smart Defaults, Mobile Fit & Offline Status (v1.3)',
+    descUk: 'Кешування налаштувань форм і швидкий повтор останнього запису, оптимізація карток над доком на малих екранах та живий індикатор офлайн-статусу.',
+    descEn: 'Cached per-category form defaults with one-tap repeat, refined mobile hierarchy preventing dock overlap, and live offline/online status indicators.'
   }
 ];
+
+export function createDefaultFormPrefs() {
+  return {
+    waterDrink: 'water',
+    waterLogKcal: false,
+    diuresisColor: 'clear_yellow',
+    tempMethod: 'axillary',
+    tempMedName: 'Ібупрофен',
+    tempMedDose: '400 мг',
+    bpArm: 'left',
+    spo2State: 'rest',
+    weightState: 'fasting',
+    stoolColor: 'brown'
+  };
+}
 
 export const VALID_CAT_IDS = new Set(CATEGORIES.map(c => c.id));
 export const VALID_VER_IDS = new Set(VERSIONS.map(v => v.id));

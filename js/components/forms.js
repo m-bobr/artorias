@@ -77,6 +77,43 @@ function isV32CompactFooterCat(cat) {
   return ['water', 'diuresis', 'stool', 'temp', 'bp', 'weight', 'spo2', 'food', 'mood'].includes(cat);
 }
 
+function getLastEntryForCat(cat) {
+  const list = (store.state.entries || []).filter(e => e.category === cat && e.id !== ui.editingId);
+  if (!list.length) return null;
+  let best = list[0];
+  let bestKey = `${best.date || ''}T${best.time || ''}`;
+  for (let i = 1; i < list.length; i++) {
+    const e = list[i];
+    const k = `${e.date || ''}T${e.time || ''}`;
+    if (k >= bestKey) { best = e; bestKey = k; }
+  }
+  return best;
+}
+
+function renderRepeatLastPill(cat, color) {
+  if (ui.editingId || versionRank(store.state.activeVersion) < 7) return '';
+  const last = getLastEntryForCat(cat);
+  if (!last) return '';
+  let lbl = '';
+  if (cat === 'water' || cat === 'diuresis') lbl = `${Math.round(Number(last.ml) || 0)} ${tr('ml')}`;
+  else if (cat === 'temp') lbl = `${Number(last.tempC || 36.6).toFixed(1)}°`;
+  else if (cat === 'bp') lbl = `${last.sys}/${last.dia}`;
+  else if (cat === 'weight') lbl = `${Number(last.weightKg || 70).toFixed(1)}`;
+  else if (cat === 'spo2') lbl = `${last.spo2}%`;
+  else if (cat === 'stool') lbl = `${tr('stoolTypeShort')} ${last.bristol || 4}`;
+  else if (cat === 'food') lbl = `${Math.round(Number(last.kcal) || 0)}`;
+  else if (cat === 'mood') lbl = `${moodLevelFromPleasant(last.moodPleasant)}/5`;
+  if (!lbl) return '';
+  return `<button type="button" data-action="qa-repeat-last" data-cat="${cat}" aria-label="${esc(tr('repeatLastAria'))}" title="${esc(tr('repeatLastAria'))}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] text-[10.5px] font-bold text-[var(--foreground)] hover:opacity-85 active:scale-95 transition-all shrink-0 cursor-pointer tabular-nums whitespace-nowrap">
+    <span style="color:${color}" aria-hidden="true">↻</span>
+    <span>${esc(lbl)}</span>
+  </button>`;
+}
+
+function renderHeroActions(cat, color) {
+  return `<div class="flex items-center gap-1 shrink-0">${renderRepeatLastPill(cat, color)}${renderGearCustomizePill(cat, color)}</div>`;
+}
+
 function renderGearCustomizePill(cat, color) {
   return `<button type="button" data-action="open-advanced-settings" data-cat="${cat}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] text-[10.5px] font-bold text-[var(--foreground)] hover:opacity-85 active:scale-95 transition-all shrink-0 cursor-pointer" aria-label="${tr('customizeBtn')}">
     <svg class="w-3 h-3 shrink-0" style="color:${color}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -197,7 +234,7 @@ export function renderQaHeroStage(cat) {
             ${addMl > 0 ? `<button type="button" data-action="qa-water-reset" aria-label="${uk ? 'Скинути' : 'Reset'}" class="ml-1 w-6 h-6 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold inline-flex items-center justify-center cursor-pointer hover:opacity-80">↺</button>` : ''}
           </div>
         </div>
-        ${renderGearCustomizePill('water', '#38bdf8')}
+        ${renderHeroActions('water', '#38bdf8')}
       </div>
       <div data-hero-slot="svg" class="relative z-10 flex-1 min-h-0 flex items-center justify-center">
         ${renderWaterCharacterSvg(displayMl, tr('ml'), dailyGoal, drinkTheme)}
@@ -246,7 +283,7 @@ export function renderQaHeroStage(cat) {
             ${addMl > 0 ? `<button type="button" data-action="qa-diuresis-reset" aria-label="${uk ? 'Скинути' : 'Reset'}" class="ml-1 w-6 h-6 rounded-full bg-[var(--card)] border border-[var(--border)] text-[11px] font-bold inline-flex items-center justify-center cursor-pointer hover:opacity-80">↺</button>` : ''}
           </div>
         </div>
-        ${renderGearCustomizePill('diuresis', '#9c97d1')}
+        ${renderHeroActions('diuresis', '#9c97d1')}
       </div>
       <div data-hero-slot="svg" class="relative z-10 flex-1 min-h-0 flex items-center justify-center">
         ${renderDiuresisCharacterSvg(displayMl, colObj, displayMl > 0 && colObj.alert, tr('ml'), dailyGoal)}
@@ -288,7 +325,7 @@ export function renderQaHeroStage(cat) {
             ${!isEmpty ? `<span class="text-xs font-bold text-[#fbbf24] leading-none">· ${tr('stoolTypeShort')} <span class="tabular-nums">${bt}</span></span>` : ''}
           </div>
         </div>
-        ${renderGearCustomizePill('stool', '#fbbf24')}
+        ${renderHeroActions('stool', '#fbbf24')}
       </div>
       <div data-hero-slot="svg" class="flex-1 min-h-0 w-full flex items-center justify-center">
         ${renderStoolCharacterSvg(displayCount, bt, sc.swatch, sc.wave, !isEmpty && sc.alert)}
@@ -324,7 +361,7 @@ export function renderQaHeroStage(cat) {
             <span class="text-xs font-bold leading-none transition-colors" style="color:${theme.color}">°C</span>
           </div>
         </div>
-        ${renderGearCustomizePill('temp', '#b8cc72')}
+        ${renderHeroActions('temp', '#b8cc72')}
       </div>
       <div data-hero-slot="svg" class="flex-1 min-h-0 w-full flex items-center justify-center">
         ${renderTempCharacterSvg(t)}
@@ -359,7 +396,7 @@ export function renderQaHeroStage(cat) {
             <span class="text-[11px] font-bold leading-none ml-1 tabular-nums" style="color:${color}">${isEmpty ? (uk ? 'мм рт.ст.' : 'mmHg') : `${uk ? 'мм рт.ст. · Пульс' : 'mmHg · Pulse'} ${p ?? '—'}`}</span>
           </div>
         </div>
-        ${renderGearCustomizePill('bp', '#b8cc72')}
+        ${renderHeroActions('bp', '#b8cc72')}
       </div>
       <div data-hero-slot="svg" class="flex-1 min-h-0 w-full flex items-center justify-center">
         ${renderBpCharacterSvg(s, d)}
@@ -395,7 +432,7 @@ export function renderQaHeroStage(cat) {
             <span class="text-[10.5px] font-bold leading-none ml-1 tabular-nums" style="color:${color}">${uk ? 'Ціль:' : 'Goal:'} ${tgt.toFixed(1)} ${tr('kgUnit')}${isEmpty ? '' : ` (${deltaStr})`}</span>
           </div>
         </div>
-        ${renderGearCustomizePill('weight', '#b8cc72')}
+        ${renderHeroActions('weight', '#b8cc72')}
       </div>
       <div data-hero-slot="svg" class="flex-1 min-h-0 w-full flex items-center justify-center">
         ${renderWeightCharacterSvg(w, tgt, tr('kgUnit'))}
@@ -432,7 +469,7 @@ export function renderQaHeroStage(cat) {
             <span class="text-[10.5px] font-bold leading-none ml-1 tabular-nums" style="color:${color}">${uk ? 'Пульс' : 'Pulse'} ${p ?? '—'} ${tr('bpm')}</span>
           </div>
         </div>
-        ${renderGearCustomizePill('spo2', '#b8cc72')}
+        ${renderHeroActions('spo2', '#b8cc72')}
       </div>
       <div data-hero-slot="svg" class="flex-1 min-h-0 w-full flex items-center justify-center">
         ${renderSpo2CharacterSvg(v)}
@@ -478,7 +515,7 @@ export function renderQaHeroStage(cat) {
             <span id="qa-food-hero-macros" class="text-[10px] font-bold tabular-nums leading-none ml-1 truncate" style="color:${color}">${isEmpty ? `${tr('prot')} — · ${tr('carb')} — · ${uk ? 'Влк' : 'Fib'} —` : `${tr('prot')} ${p}${uk ? 'г' : 'g'} · ${tr('carb')} ${c}${uk ? 'г' : 'g'} · ${uk ? 'Влк' : 'Fib'} ${fib}${uk ? 'г' : 'g'}`}</span>
           </div>
         </div>
-        ${renderGearCustomizePill('food', '#b8cc72')}
+        ${renderHeroActions('food', '#b8cc72')}
       </div>
       <div data-hero-slot="svg" class="flex-1 min-h-0 w-full flex items-center justify-center">
         ${renderFoodCharacterSvg(k, p, c, fib, plateLimit)}
@@ -524,7 +561,7 @@ export function renderQaHeroStage(cat) {
             <span class="text-[10.5px] font-semibold leading-none ml-1 truncate text-[var(--muted-foreground)]">${isEmpty ? (uk ? 'Оберіть настрій нижче' : 'Pick mood below') : (uk ? theme.subUk : theme.subEn)}</span>
           </div>
         </div>
-        ${renderGearCustomizePill('mood', '#b8cc72')}
+        ${renderHeroActions('mood', '#b8cc72')}
       </div>
       <div data-hero-slot="svg" class="flex-1 min-h-0 w-full flex items-center justify-center">
         ${renderMoodCharacterSvg(displayLvl, displayColors, displayLvl, isEmpty ? false : theme.sparkles)}

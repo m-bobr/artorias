@@ -25,14 +25,48 @@
       }).catch(() => {});
     } else {
       let reloaded = false;
+      let waitingWorker = null;
+      const emitSwStatus = (swReady, swUpdateAvailable) => {
+        try {
+          window.dispatchEvent(new CustomEvent('artorias:sw-status', {
+            detail: { swReady: Boolean(swReady), swUpdateAvailable: Boolean(swUpdateAvailable) }
+          }));
+        } catch (_) {}
+      };
+      window.__artoriasApplyUpdate = () => {
+        if (waitingWorker) {
+          waitingWorker.postMessage('SKIP_WAITING');
+        } else {
+          location.reload();
+        }
+      };
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (reloaded) return;
         reloaded = true;
         location.reload();
       });
+      navigator.serviceWorker.ready.then(() => {
+        emitSwStatus(true, Boolean(waitingWorker));
+      }).catch(() => {});
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js', { scope: './' })
-          .then((reg) => reg.update().catch(() => {}))
+          .then((reg) => {
+            if (reg.waiting) {
+              waitingWorker = reg.waiting;
+              emitSwStatus(true, true);
+            }
+            reg.addEventListener('updatefound', () => {
+              const installing = reg.installing;
+              if (!installing) return;
+              installing.addEventListener('statechange', () => {
+                if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+                  waitingWorker = installing;
+                  emitSwStatus(true, true);
+                }
+              });
+            });
+            reg.update().catch(() => {});
+          })
           .catch(() => {});
       });
     }

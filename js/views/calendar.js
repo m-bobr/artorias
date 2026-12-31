@@ -53,19 +53,19 @@ export function renderCalendarControls() {
   }
 
   return `
-    <div class="space-y-3 mb-3.5">
+    <div class="space-y-2 sm:space-y-3 mb-2.5 sm:mb-3.5">
       <div class="flex items-center justify-between gap-2">
-        <h2 class="text-xl font-extrabold tracking-tight">${uk ? 'Розклад здоровʼя' : 'Health Schedule'}</h2>
+        <h2 class="text-lg sm:text-xl font-extrabold tracking-tight leading-tight">${uk ? 'Розклад здоровʼя' : 'Health Schedule'}</h2>
       </div>
 
       <div id="calendar-controls-row" class="flex flex-nowrap items-center justify-between gap-2">
-        <div id="period-switcher-wrap" class="relative h-[44px] flex-1 min-w-0 flex items-center bg-[var(--card)] border border-[var(--border)] rounded-full text-xs font-bold select-none">
+        <div id="period-switcher-wrap" class="relative h-[40px] sm:h-[44px] flex-1 min-w-0 flex items-center bg-[var(--card)] border border-[var(--border)] rounded-full text-xs font-bold select-none">
           <div id="period-options" role="tablist" aria-label="${uk ? 'Період календаря' : 'Calendar period'}" class="w-full flex items-center justify-between gap-1 p-1">
             ${views.map(v => {
               const on = currentView === v.id;
               return `
                 <button type="button" data-action="set-cal-view" data-view="${v.id}" role="tab" aria-selected="${on ? 'true' : 'false'}" aria-pressed="${on ? 'true' : 'false'}"
-                  class="period-tab flex-1 text-center py-2 rounded-full transition-colors cursor-pointer whitespace-nowrap ${on ? '' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}"
+                  class="period-tab flex-1 text-center py-1.5 sm:py-2 rounded-full transition-colors cursor-pointer whitespace-nowrap ${on ? '' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}"
                   style="${on ? 'background:var(--ed-matcha);color:#1c1c1e' : 'background:transparent'}">
                   ${v.label}
                 </button>`;
@@ -74,7 +74,7 @@ export function renderCalendarControls() {
         </div>
 
         <button id="month-today-btn" type="button" data-action="cal-today" aria-label="${tr('today')}" title="${tr('today')}"
-          class="w-[44px] h-[44px] rounded-full border text-xs font-extrabold tabular-nums inline-flex items-center justify-center cursor-pointer active:scale-95 transition shrink-0"
+          class="w-[40px] h-[40px] sm:w-[44px] sm:h-[44px] rounded-full border text-xs font-extrabold tabular-nums inline-flex items-center justify-center cursor-pointer active:scale-95 transition shrink-0"
           style="${isTodaySel ? 'background:var(--ed-matcha);color:#1c1c1e;border-color:transparent' : 'background:var(--card);color:var(--muted-foreground);border-color:var(--border)'}">
           ${tdNum}
         </button>
@@ -307,7 +307,7 @@ function renderDayCircleCell(ds, { mutedOutside = false } = {}) {
 
   return `
     <button type="button" data-action="select-month-date" data-date="${ds}" style="${circleStyle}" aria-label="${esc(dayAria)}" aria-pressed="${isSel ? 'true' : 'false'}"
-      class="cal-day-dot w-full max-w-[46px] mx-auto cursor-pointer transition hover:scale-105 active:scale-95 ${ringCls} ${opacityCls}">
+      class="cal-day-dot w-full max-w-[38px] sm:max-w-[46px] mx-auto cursor-pointer transition hover:scale-105 active:scale-95 ${ringCls} ${opacityCls}">
       <span>${day}</span>
       ${showAlertBadge ? `<span aria-hidden="true" class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#ef4444] text-white text-[9px] font-black leading-none inline-flex items-center justify-center shadow">!</span>` : ''}
     </button>`;
@@ -316,12 +316,12 @@ function renderDayCircleCell(ds, { mutedOutside = false } = {}) {
 function renderCalendarLegendRow() {
   const uk = store.state.lang === 'uk';
   return `
-    <div class="flex flex-wrap items-center justify-center gap-3 mt-3 text-[10px] font-medium text-[var(--muted-foreground)]">
+    <div class="flex flex-wrap items-center justify-center gap-3 mt-2 sm:mt-3 text-[10px] font-medium text-[var(--muted-foreground)]">
       <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full" style="background:var(--ed-matcha)"></i>${uk ? 'Активний день' : 'Logged'}</span>
       <span class="inline-flex items-center gap-1"><i class="w-3.5 h-3.5 rounded-full inline-flex items-center justify-center text-[8px] font-black text-white" style="background:var(--ed-charcoal)">!</i>${uk ? 'Увага (тиск/темп.)' : 'Alert'}</span>
       <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full" style="background:var(--ed-lavender)"></i>${uk ? 'Обраний / Сьогодні' : 'Selected / Today'}</span>
     </div>
-    <div class="flex justify-center pt-2 pb-0.5" aria-hidden="true">
+    <div class="flex justify-center pt-1.5 sm:pt-2 pb-0.5" aria-hidden="true">
       <span class="w-8 h-1 rounded-full" style="background:var(--cal-handle)"></span>
     </div>`;
 }
@@ -330,7 +330,7 @@ function renderCalendarSwipeArea({ titleHtml, showWeekdays, gridCls, gridHtml, p
   const animCls = consumePendingAnim();
   return `
     <div id="calendar-swipe-area" class="select-none overflow-hidden" style="touch-action:none;">
-      <div class="flex items-center justify-between mb-3 px-0.5">
+      <div class="flex items-center justify-between mb-2 sm:mb-3 px-0.5">
         <h3 id="grid-month-title" class="text-base font-extrabold tracking-tight text-[var(--foreground)]">${titleHtml}</h3>
         <div class="flex items-center gap-1.5">
           <button id="grid-prev-month" type="button" data-action="cal-prev" aria-label="${prevLabel}"
@@ -344,7 +344,7 @@ function renderCalendarSwipeArea({ titleHtml, showWeekdays, gridCls, gridHtml, p
         </div>
       </div>
       ${showWeekdays ? `
-        <div id="grid-weekday-header" class="grid grid-cols-7 gap-2 mb-2 text-center text-[11px] font-bold text-[var(--muted-foreground)] uppercase">
+        <div id="grid-weekday-header" class="grid grid-cols-7 gap-1.5 sm:gap-2 mb-1.5 sm:mb-2 text-center text-[11px] font-bold text-[var(--muted-foreground)] uppercase">
           ${tr('weekdays').map(w => `<div>${w}</div>`).join('')}
         </div>` : ''}
       <div id="calendar-days-grid" class="${gridCls} ${animCls}">${gridHtml}</div>
@@ -372,11 +372,11 @@ export function renderMonthGrid() {
   const selHeading = `${selDt.getDate()} ${tr('months')[selDt.getMonth()]} ${selDt.getFullYear()}`;
 
   return `
-    <div class="grid grid-cols-1 md:grid-cols-[1fr_320px] md:items-start gap-4">
+    <div class="grid grid-cols-1 md:grid-cols-[1fr_320px] md:items-start gap-2.5 sm:gap-4">
       ${renderCalendarSwipeArea({
         titleHtml: `${tr('months')[m]} <span class="text-[var(--muted-foreground)] font-semibold">${y}</span>`,
         showWeekdays: true,
-        gridCls: 'grid grid-cols-7 gap-2',
+        gridCls: 'grid grid-cols-7 gap-1.5 sm:gap-2',
         gridHtml: cells,
         prevLabel: uk ? 'Попередній місяць' : 'Previous month',
         nextLabel: uk ? 'Наступний місяць' : 'Next month'
@@ -388,6 +388,7 @@ export function renderMonthGrid() {
         heading: selHeading,
         subtitlePrefix: uk ? 'Обраний день' : 'Selected day',
         id: 'month-day-preview',
+        compact: true,
         uk
       })}
     </div>
@@ -413,11 +414,11 @@ export function renderWeekView() {
   const selHeading = `${selDt.getDate()} ${tr('months')[selDt.getMonth()]} ${selDt.getFullYear()}`;
 
   return `
-    <div class="grid grid-cols-1 md:grid-cols-[1fr_320px] md:items-start gap-4">
+    <div class="grid grid-cols-1 md:grid-cols-[1fr_320px] md:items-start gap-2.5 sm:gap-4">
       ${renderCalendarSwipeArea({
         titleHtml: `${tr('months')[headerMonth]} <span class="text-[var(--muted-foreground)] font-semibold">${headerYear}</span>`,
         showWeekdays: true,
-        gridCls: 'grid grid-cols-7 gap-2',
+        gridCls: 'grid grid-cols-7 gap-1.5 sm:gap-2',
         gridHtml: cells,
         prevLabel: uk ? 'Попередній тиждень' : 'Previous week',
         nextLabel: uk ? 'Наступний тиждень' : 'Next week'
@@ -429,6 +430,7 @@ export function renderWeekView() {
         heading: selHeading,
         subtitlePrefix: uk ? 'Обраний день' : 'Selected day',
         id: 'month-day-preview',
+        compact: true,
         uk
       })}
     </div>

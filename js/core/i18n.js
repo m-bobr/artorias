@@ -210,7 +210,18 @@ export const T = {
     toastDeleted: 'Запис видалено',
     toastCopied: 'Посилання скопійовано',
     toastRestored: 'Знімок відновлено',
-    toastVersion: 'Перемкнено версію додатку'
+    toastVersion: 'Перемкнено версію додатку',
+    offlineBadge: 'Офлайн',
+    onlineBadge: 'Онлайн',
+    offlineSavedHint: 'Офлайн · Дані зберігаються локально на пристрої',
+    onlineRestored: 'Зʼєднання відновлено',
+    offlineToast: 'Офлайн-режим: усі записи зберігаються локально',
+    offlineApiHint: 'Немає інтернету — доступний пошук по локальній базі',
+    swCacheReady: 'Офлайн-кеш готовий',
+    swLocalMode: 'Локальне сховище',
+    swUpdateBtn: 'Оновлення',
+    savedOnDevice: 'Збережено на пристрої',
+    repeatLastAria: 'Повторити останній запис'
   },
   en: {
     appSubtitle: 'Local-First Health Tracker',
@@ -414,7 +425,18 @@ export const T = {
     toastDeleted: 'Entry deleted',
     toastCopied: 'Share link copied',
     toastRestored: 'Snapshot restored',
-    toastVersion: 'Switched app version'
+    toastVersion: 'Switched app version',
+    offlineBadge: 'Offline',
+    onlineBadge: 'Online',
+    offlineSavedHint: 'Offline · Saved safely on-device',
+    onlineRestored: 'Back online',
+    offlineToast: 'Offline mode: entries are saved safely on-device',
+    offlineApiHint: 'Offline — local food database is still available',
+    swCacheReady: 'Offline cache ready',
+    swLocalMode: 'Local storage active',
+    swUpdateBtn: 'Update',
+    savedOnDevice: 'Saved on device',
+    repeatLastAria: 'Repeat last entry'
   }
 };
 

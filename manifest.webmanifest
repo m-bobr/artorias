@@ -1,7 +1,7 @@
 {
-  "name": "Artorias v1.2 — Трекер здоров'я",
+  "name": "Artorias v1.3 — Трекер здоров'я",
   "short_name": "Artorias",
-  "description": "Local-first cross-platform health tracker (v1.2 Editorial UI) for nutrition & macros, hydration, diuresis, body temperature, blood pressure, and mood.",
+  "description": "Local-first cross-platform health tracker (v1.3) for nutrition & macros, hydration, diuresis, SpO₂, stool, weight, temperature, blood pressure, and mood.",
   "start_url": "./",
   "scope": "./",
   "id": "./",
@@ -9,7 +9,7 @@
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
   "background_color": "#ffffff",
-  "theme_color": "#1e1e20",
+  "theme_color": "#0f1114",
   "lang": "uk",
   "categories": ["health", "fitness", "medical", "lifestyle"],
   "icons": [

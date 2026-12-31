@@ -60,6 +60,29 @@ export function isSubPageTab(tab = ui.tab) {
   return SUB_PAGE_TABS.has(tab);
 }
 
+export function renderHeaderStatusHtml() {
+  const pills = [];
+  if (!ui.isOnline) {
+    pills.push(`
+      <button id="offline-status-pill" type="button" data-action="offline-status-info" role="status" aria-live="polite"
+        class="h-8 px-2.5 rounded-full border inline-flex items-center gap-1.5 text-[11px] font-bold cursor-pointer transition hover:opacity-90 shrink-0"
+        style="background:rgba(245,158,11,0.16);border-color:var(--warning-border);color:var(--warning-text)">
+        <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:#f59e0b" aria-hidden="true"></span>
+        <span>${tr('offlineBadge')}</span>
+      </button>`);
+  }
+  if (ui.swUpdateAvailable) {
+    pills.push(`
+      <button id="sw-update-pill" type="button" data-action="apply-sw-update"
+        class="h-8 px-2.5 rounded-full inline-flex items-center gap-1 text-[11px] font-bold cursor-pointer transition hover:opacity-90 shrink-0"
+        style="background:var(--ed-matcha);color:#1c1c1e">
+        <span aria-hidden="true">↻</span>
+        <span>${tr('swUpdateBtn')}</span>
+      </button>`);
+  }
+  return pills.join('');
+}
+
 export function renderHeader() {
   const rank = versionRank(store.state.activeVersion);
 
@@ -90,18 +113,15 @@ export function renderHeader() {
               ${ICO.settings}
             </button>
           ` : `
-            <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style="background:var(--ed-charcoal)">
-              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M3 12.5H7L9.5 7.5L12.5 17L15.2 6.5L17.4 12.5H21" stroke="#c5d882" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </div>
+            <img src="./icons/icon.svg" alt="Artorias" class="w-10 h-10 rounded-full shrink-0" />
           `}
           <div class="min-w-0">
             <h1 class="text-base font-extrabold tracking-tight leading-none">Artorias</h1>
           </div>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div id="header-status-slot" class="flex items-center gap-1.5 shrink-0">${renderHeaderStatusHtml()}</div>
           ${rank >= 4 && store.state.profile.sickMode && !ui.guestShare ? `
             <button data-action="toggle-sick" aria-pressed="true" class="h-10 px-3 rounded-full text-xs font-bold cursor-pointer" style="background:var(--ed-matcha);color:#1c1c1e">
               🌡 ${store.state.lang === 'uk' ? 'Хворію' : 'Sick'}

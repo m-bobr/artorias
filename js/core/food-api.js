@@ -1,6 +1,7 @@
 // Hybrid local food database + Open Food Facts live API integration
 import { LOCAL_FOODS } from '../data/foods.js';
 import { uid } from './clinical.js';
+import { tr } from './i18n.js';
 import { store, ui } from './state.js';
 
 export function getAllLocalFoods() {
@@ -19,6 +20,12 @@ export function searchLocalFoods(q) {
 
 export async function searchOpenFoodFacts(query, onRender, onToast) {
   if (!query || query.trim().length < 2) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    ui.foodApiStatus = 'offline';
+    if (onToast) onToast(tr('offlineApiHint'));
+    if (onRender) onRender();
+    return;
+  }
   ui.foodApiStatus = 'loading';
   ui.foodApiResults = [];
   if (onRender) onRender();
@@ -57,6 +64,12 @@ export async function searchOpenFoodFacts(query, onRender, onToast) {
 export async function lookupBarcodeOFF(code, onRender, onToast) {
   const clean = (code || '').replace(/\D/g, '');
   if (clean.length < 6) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    ui.foodApiStatus = 'offline';
+    if (onToast) onToast(tr('offlineApiHint'));
+    if (onRender) onRender();
+    return;
+  }
   ui.foodApiStatus = 'loading';
   ui.foodApiResults = [];
   if (onRender) onRender();

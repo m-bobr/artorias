@@ -1,5 +1,5 @@
 // Reactive runtime state, UI state, guest-link bootstrap & dashboard layout persistence
-import { CATEGORIES, VERSIONS, DASH_KEY, DASH_DEFAULT, createDefaultEntrySettings } from './constants.js';
+import { CATEGORIES, VERSIONS, DASH_KEY, DASH_DEFAULT, createDefaultEntrySettings, createDefaultFormPrefs } from './constants.js';
 import { safeStr, clampNum, decodeBase64Utf8, todayStr, nowTimeStr } from './clinical.js';
 import { loadState, saveState as storageSaveState, createSnapshot as storageCreateSnapshot, defaultState, sanitizeEntry, sanitizeShare, isShareExpired } from './storage.js';
 
@@ -22,7 +22,7 @@ try {
       if (isShareExpired(cleanShare)) {
         initialGuestExpired = true;
         initialGuestShare = cleanShare;
-        store.state = Object.assign(defaultState(), { entries: [], activeVersion: 'v1.2.0' });
+        store.state = Object.assign(defaultState(), { entries: [], activeVersion: 'v1.3.0' });
       } else if (Array.isArray(payload.entries)) {
         initialGuestShare = cleanShare;
         const cleanEntries = payload.entries.map(sanitizeEntry).filter(Boolean);
@@ -35,7 +35,7 @@ try {
             waterGoal: Math.round(clampNum(p.waterGoal, 500, 10000, defProf.waterGoal))
           }),
           entries: cleanEntries,
-          activeVersion: 'v1.2.0'
+          activeVersion: 'v1.3.0'
         });
       }
     }
@@ -134,10 +134,15 @@ export const ui = {
   // Share creator form
   sharePreset: 'doctor',
   shareExpiry: '7d',
-  shareHideNotes: false
+  shareHideNotes: false,
+  // Connectivity & offline sync status (v1.3)
+  isOnline: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
+  lastSavedAt: nowTimeStr(),
+  swReady: typeof location !== 'undefined' && location.hostname === 'appassets.androidplatform.net',
+  swUpdateAvailable: false
 };
 
-export const versionRank = (v) => (VERSIONS.find(x => x.id === v)?.rank || 6);
+export const versionRank = (v) => (VERSIONS.find(x => x.id === v)?.rank || 7);
 export const getActiveCategories = () => {
   const r = versionRank(store.state.activeVersion);
   return CATEGORIES.filter(c => r >= c.minRank);
@@ -150,8 +155,16 @@ export function getEntrySettings() {
   return store.state.entrySettings;
 }
 
+export function getFormPrefs() {
+  if (!store.state.formPrefs || typeof store.state.formPrefs !== 'object') {
+    store.state.formPrefs = createDefaultFormPrefs();
+  }
+  return store.state.formPrefs;
+}
+
 export function persistState() {
   _stateRev++;
+  ui.lastSavedAt = nowTimeStr();
   storageSaveState(store.state, Boolean(ui.guestShare || ui.guestShareExpired));
 }
 

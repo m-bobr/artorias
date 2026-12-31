@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#1E1E20</color>
+    <color name="ic_launcher_background">#0F1114</color>
     <color name="artorias_bg_light">#FFFFFF</color>
     <color name="artorias_bg_dark">#121214</color>
 </resources>
